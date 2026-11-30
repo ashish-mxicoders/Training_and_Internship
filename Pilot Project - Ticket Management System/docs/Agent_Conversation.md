@@ -1,0 +1,114 @@
+# Agent Conversation & Project Decision Log
+
+> **Purpose:** This log tracks every user prompt, architectural decision, tech stack choice, and file change made during the **Pilot Project - Ticket Management System** (Internship Weeks 9–16) so any future session or AI assistant has complete context.
+
+---
+
+## Ground Rules
+1. **Manual-First Learning:** The user writes most code manually to understand every file, concept, and folder structure.
+2. **Strict Edit Rule:** The AI assistant must **never** write or edit code unless explicitly asked by the user, and must only make the exact requested changes (optionally adding brief recommendations afterwards).
+3. **100% Free Stack:** Everything used for local development and production deployment must stay on 100% free tiers.
+4. **Conversation Log Rule:** Append a summary of every prompt, decision, and file change to `docs/Agent_Conversation.md`.
+
+---
+
+## Session Log
+
+### 1. Roadmap Analysis, Roles, Features & 100% Free Tech Stack
+- **User Request:** Shared the 4-month (16-week) internship roadmap PDF (Weeks 1–8 completed; Weeks 9–16 dedicated to the Pilot Ticket Management Project). Asked for a breakdown of user roles, permissions, features, AI API usage, and a 100% free local + production tech stack covering all roadmap tools.
+- **Decisions & Answers:**
+  - **Roles (RBAC):** `USER` (Customer), `AGENT` (Support Agent), `SUPERVISOR` (Team Lead/Manager), `ADMIN` (System Administrator).
+  - **AI Layer:** Google Gemini API (`@google/genai`, free tier) using Structured JSON output for ticket auto-triage (`category`, `priority`, `sentiment`), on-demand thread summarization, and agent draft replies.
+  - **100% Free Tech Stack:**
+    - *Local Dev:* TypeScript (`strict: true`), Next.js (App Router) + Tailwind CSS + Zustand, Node.js + Express.js + Prisma ORM, Docker (`postgres:16-alpine`, `redis:7-alpine`, `n8nio/n8n`), Jest/Vitest + Supertest, Playwright, ESLint.
+    - *Production Free Tier:* Vercel (Frontend), Render (Backend Web Service), Supabase (PostgreSQL), Upstash (Redis), Gemini API (Free Tier), Sentry (Error Monitoring), GitHub Actions (CI/CD).
+
+### 2. UI Design Research (Jira Style), UI Library & Project Structure
+- **User Request:** Asked for a phased development plan, folder/file structure with implementation order, Jira-inspired clean/compact UI guidance, and whether to use `shadcn/ui`.
+- **Decisions & Answers:**
+  - **UI Library:** Selected **`shadcn/ui` + `Lucide React`** (+ `@tanstack/react-table` and `recharts` where needed) for accessible, customizable, compact Jira-style UI.
+  - **Jira UI Blueprint:** Fixed Top Navigation Bar (`+ Create`, search, theme toggle, avatar), Collapsible Left Sidebar (role-based links), compact Ticket Table / Kanban Board, and 2-Column Ticket Detail View (Left: Title/Description/Public vs Internal Comments; Right: Status, Assignee, Priority, Department, AI Insights panel).
+
+### 3. n8n Placement & Use Cases
+- **User Request:** Asked where `n8n` fits in the folder structure and when/where to use it vs BullMQ.
+- **Decisions & Answers:**
+  - **BullMQ + Redis:** Used for internal backend async jobs requiring DB/Prisma access and TypeScript types (e.g., calling Gemini AI for ticket triage).
+  - **n8n:** Used as an external automation glue tool via webhook (`N8N_WEBHOOK_URL`) for:
+    1. Escalation alerts (Discord/Slack/Email) when Gemini flags `ANGRY` sentiment or `URGENT` priority.
+    2. Customer email notifications when a ticket is resolved.
+    3. Scheduled SLA / overdue ticket digest.
+  - Runs locally in Docker (`n8n/workflows/` stores exported workflow JSONs); kept non-blocking/optional in production.
+
+### 4. Revised Development Plan: Vertical Slices (Agile)
+- **User Request:** Rejected a strict waterfall plan (all backend first, then all frontend) in favor of realistic feature-by-feature development starting with design system + login/logout/roles.
+- **Decisions & Answers:** Switched to **Vertical-Slice Development**:
+  - **Slice 0:** Workspace, Docker (`Postgres + Redis + n8n`), Backend/Frontend init, & Jira Design System tokens.
+  - **Slice 1:** Auth, Roles (`USER`, `AGENT`, `SUPERVISOR`, `ADMIN`), Login/Register, & Role-based AppShell.
+  - **Slice 2:** Ticket Create (`+ Create` modal), List Table, & Kanban Board.
+  - **Slice 3:** 2-Column Ticket Detail, Public vs Internal Comments, & AuditLog.
+  - **Slice 4:** Gemini AI Triage + BullMQ Worker + AI Insights Panel.
+  - **Slice 5:** n8n Automation + Supervisor Analytics + Admin Panel.
+  - **Slice 6:** Testing (>75–80% coverage + Playwright E2E), Security Hardening, CI/CD, & Cloud Deploy.
+
+### 5. Existing Repo & CI/CD Compatibility Check
+- **User Request:** Asked if placing the Pilot Project inside the existing `Training_and_Internship` repo (which already has `Week-1`..`Week-6` and `.github/workflows/week6-ci-cd.yml`) would cause CI/CD or deployment issues.
+- **Decisions & Answers:** Inspected `.github/workflows/week6-ci-cd.yml` — it already uses `paths: ["Week-6/Ticket Management System/**", ".github/workflows/week6-ci-cd.yml"]`, so it will **not** conflict. Vercel and Render both support setting Root Directory (`Pilot Project - Ticket Management System/frontend` and `.../backend`).
+
+### 6. Next.js Core Features Verification & Slice 0 Execution
+- **User Request:**
+  1. Confirmed Next.js core features (SSR/RSC, CSR, Server Actions, Caching, Middleware, Streaming) will be used.
+  2. Created empty folders (`backend`, `frontend`, `n8n`, `docs`) inside `Pilot Project - Ticket Management System/`.
+  3. Asked AI to write `docker-compose.yml`, explain every line, and create `docs/Agent_Conversation.md`.
+- **Architectural Decision (Next.js + Express Auth):** Store JWT in an **`HttpOnly` cookie** so Next.js Server Components, Middleware, and Server Actions can authenticate requests to Express securely while enabling `revalidatePath` / `revalidateTag` caching patterns.
+- **Files Created/Updated:**
+  - `Pilot Project - Ticket Management System/docker-compose.yml` — Created local Docker setup for `postgres:16-alpine` (port `5432`), `redis:7-alpine` (port `6379`), and `n8nio/n8n:latest` (port `5678`) with persistent named volumes and healthchecks.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Created this conversation and decision log.
+
+### 7. Project Naming Update (`pilotproject`) & `tsconfig.json` Review
+- **User Request:** Asked to rename `ticketflow` references in `docker-compose.yml` to `pilotproject`, and review `backend/tsconfig.json` (specifically asking why `noImplicitAny` was not visible).
+- **Decisions & Answers:**
+  - Explained that `"strict": true` in `tsconfig.json` automatically enables `noImplicitAny` (along with `strictNullChecks`, etc.).
+  - Reviewed `backend/tsconfig.json` and flagged key Node.js/Express adjustments needed (`rootDir`/`outDir`, `"types": ["node"]` instead of `[]`, and `nodenext`/`verbatimModuleSyntax` considerations for Express + `tsx` + Jest).
+- **Files Created/Updated:**
+  - `Pilot Project - Ticket Management System/docker-compose.yml` — Renamed container names (`pilotproject_postgres`, `pilotproject_redis`, `pilotproject_n8n`) and database name (`pilotproject_db`).
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #7.
+
+### 8. Latest Prisma 7 Setup, `tsconfig.json`, & `.gitignore` Reorganization
+- **User Request:**
+  1. Wanted to stay on the **latest** Prisma (rather than downgrading to v6) and asked us to set up `prisma` and `tsconfig.json` properly.
+  2. Asked to copy the root `.gitignore` into `Week-1` through `Week-6` (if missing) and delete the root `.gitignore`.
+  3. Asked to create a `.gitignore` inside `backend/` so `.env` and sensitive/build files are not pushed to GitHub.
+- **What Happened & Fixes:**
+  - `prisma` npm `latest` tag resolved to `8.0.0-rc.36` (RC) while `@prisma/client` resolved to `7.10.1` (stable), causing a mismatch. Aligned `prisma` devDependency to **`7.10.1`** to match `@prisma/client@7.10.1`, removed the RC `postinstall` script and `.agents/.claude/.cursor/.devin` artifacts, and ran `npx prisma init` cleanly.
+  - Prisma 7 generated `prisma/schema.prisma` (`provider = "prisma-client"`, `output = "../src/generated/prisma"`) and `prisma7.config.ts`.
+- **Files Created/Updated:**
+  - `Week-1/.gitignore` through `Week-6/.gitignore` — Copied from root `.gitignore`, and removed root `.gitignore`.
+  - `Pilot Project - Ticket Management System/backend/.gitignore` — Created backend-specific ignore rules (`.env`, `node_modules/`, `dist/`, `coverage/`, `src/generated/prisma/`).
+  - `Pilot Project - Ticket Management System/backend/package.json` — Installed matching `prisma@7.10.1` and removed RC `postinstall` script.
+  - `Pilot Project - Ticket Management System/backend/tsconfig.json` — Configured strict Node.js/Express TypeScript (`rootDir: "./src"`, `outDir: "./dist"`, `module: "commonjs"`, `types: ["node"]`, `strict: true`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`).
+  - `Pilot Project - Ticket Management System/backend/prisma/schema.prisma` & `prisma7.config.ts` — Generated via Prisma `7.10.1` init.
+  - `Pilot Project - Ticket Management System/backend/.env` & `.env.example` — Configured `DATABASE_URL` for Docker `pilotproject_db` plus placeholders for Redis, JWT, Gemini API, and n8n.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #8.
+
+### 9. Cleaned Prisma Skill Folders & Fixed TypeScript 7 `tsconfig.json` Error
+- **User Request:** Asked to remove unnecessary `.agents`, `.claude`, `.windsurf`, and `skills-lock.json` files from `backend/`, clarify latest Prisma version, and check why `tsconfig.json` was showing an error.
+- **Root Cause & Fixes:**
+  - Removed `.agents`, `.claude`, `.windsurf`, and `skills-lock.json` from `backend/`.
+  - `npx tsc --noEmit` revealed `error TS5108: Option 'moduleResolution=node10' has been removed` in TypeScript `7.0.2` (caused by `"moduleResolution": "node"`), plus `TS18003` because `src/` has no `.ts` files yet.
+  - Removed `"moduleResolution": "node"` from `backend/tsconfig.json`.
+- **Files Created/Updated:**
+  - `Pilot Project - Ticket Management System/backend/tsconfig.json` — Removed deprecated `moduleResolution: "node"` for TypeScript 7 compatibility.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #9.
+
+### 10. Switched Backend to Native ESM (`import`/`export`)
+- **User Request:** Requested native ES Modules (`import`/`export` syntax instead of `require`), plus a complete reference list of Prisma 7 commands and what each command does.
+- **Files Created/Updated:**
+  - `Pilot Project - Ticket Management System/backend/package.json` — Changed `"type"` from `"commonjs"` to `"module"`.
+  - `Pilot Project - Ticket Management System/backend/tsconfig.json` — Set `"module": "nodenext"` and `"moduleResolution": "nodenext"` for native Node ESM TypeScript support.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #10.
+
+### 11. Installed Prisma 7 PostgreSQL Adapter (`@prisma/adapter-pg` + `pg`)
+- **User Request:** Requested installing `@prisma/adapter-pg`, `pg`, and `@types/pg` in `backend/` for Prisma 7 PostgreSQL runtime connectivity.
+- **Files Updated:**
+  - `Pilot Project - Ticket Management System/backend/package.json` & `package-lock.json` — Added `@prisma/adapter-pg`, `pg` (dependencies) and `@types/pg` (devDependencies).
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #11.
