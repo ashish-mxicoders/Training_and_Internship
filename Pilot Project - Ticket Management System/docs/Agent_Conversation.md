@@ -112,3 +112,9 @@
 - **Files Updated:**
   - `Pilot Project - Ticket Management System/backend/package.json` & `package-lock.json` — Added `@prisma/adapter-pg`, `pg` (dependencies) and `@types/pg` (devDependencies).
   - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #11.
+
+### 12. Updated `frontend/.gitignore`
+- **User Request:** Requested updating `frontend/.gitignore` so `.env` and `.env.local` are ignored, `.env.example` is allowed, and other important entries (OS files, Playwright artifacts) are covered.
+- **Files Updated:**
+  - `Pilot Project - Ticket Management System/frontend/.gitignore` — Added `!.env.example`, Windows OS files (`Thumbs.db`, `desktop.ini`), and Playwright output directories (`/playwright-report`, `/test-results`).
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #12.
