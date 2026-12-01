@@ -118,3 +118,16 @@
 - **Files Updated:**
   - `Pilot Project - Ticket Management System/frontend/.gitignore` — Added `!.env.example`, Windows OS files (`Thumbs.db`, `desktop.ini`), and Playwright output directories (`/playwright-report`, `/test-results`).
   - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #12.
+
+### 13. Implemented Jira Design System in `frontend/src/app/globals.css`
+- **User Request:** Requested AI to implement `frontend/src/app/globals.css` with the Jira-inspired compact design system.
+- **Files Updated:**
+  - `Pilot Project - Ticket Management System/frontend/src/app/globals.css` — Configured `--radius: 0.25rem` (4px), Geist font variables, Jira Light/Dark color palettes (`#0C66E4` / `#579DFF`, slate neutrals), and `text-sm` compact base typography.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #13.
+
+### 14. Fixed `backend/src/` Folder Structure & Generated Prisma Client
+- **User Request:** Asked to create `backend/src/` and move `backend/config/` into `backend/src/config/` cleanly without breaking Prisma, and verify TypeScript compilation.
+- **Files/Folders Updated:**
+  - `Pilot Project - Ticket Management System/backend/src/config/env.ts` — Moved from `backend/config/env.ts` into `src/config/` so `tsconfig.json` includes it properly.
+  - `Pilot Project - Ticket Management System/backend/src/generated/prisma/` — Generated Prisma 7 client via `npx prisma generate`.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #14.
