@@ -131,3 +131,12 @@
   - `Pilot Project - Ticket Management System/backend/src/config/env.ts` — Moved from `backend/config/env.ts` into `src/config/` so `tsconfig.json` includes it properly.
   - `Pilot Project - Ticket Management System/backend/src/generated/prisma/` — Generated Prisma 7 client via `npx prisma generate`.
   - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #14.
+
+### 15. Implemented Frontend Auth Layer (Slice 1 — Part 6)
+- **User Request:** Requested implementation of Server Actions (`registerAction`, `logoutAction`), Next.js route-protection `middleware.ts`, and responsive Jira-style `/login` and `/register` pages, plus testing instructions.
+- **Files Created/Updated:**
+  - `Pilot Project - Ticket Management System/frontend/src/actions/auth.action.ts` — Completed `registerAction` and `logoutAction` alongside `loginAction` with `HttpOnly` cookie management.
+  - `Pilot Project - Ticket Management System/frontend/src/middleware.ts` — Added edge route protection for `/tickets`, `/analytics`, `/admin`, `/login`, and `/register`.
+  - `Pilot Project - Ticket Management System/frontend/src/app/(auth)/login/page.tsx` — Built responsive Jira-inspired login UI with password visibility toggle, inline error alerts, and role-based redirects.
+  - `Pilot Project - Ticket Management System/frontend/src/app/(auth)/register/page.tsx` — Built responsive Jira-inspired customer registration UI.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #15.
