@@ -140,3 +140,11 @@
   - `Pilot Project - Ticket Management System/frontend/src/app/(auth)/login/page.tsx` — Built responsive Jira-inspired login UI with password visibility toggle, inline error alerts, and role-based redirects.
   - `Pilot Project - Ticket Management System/frontend/src/app/(auth)/register/page.tsx` — Built responsive Jira-inspired customer registration UI.
   - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #15.
+
+### 16. Migrated `middleware.ts` to Next.js 16 `proxy.ts` (Protected-by-Default)
+- **User Request:** Asked to switch `middleware.ts` to Next.js 16 `proxy.ts` using a public-allowlist (protected-by-default) pattern, and asked about using `axios` vs `fetch`.
+- **Architectural Note:** Explained keeping native `fetch` on the server (`src/lib/server-api.ts`) so Next.js `revalidateTag` / Data Cache works, while using `axios` for client-side API calls if needed.
+- **Files Created/Updated:**
+  - `Pilot Project - Ticket Management System/frontend/src/proxy.ts` — Replaced `middleware.ts` with Next.js 16 `proxy.ts` protecting all non-public routes by default (`PUBLIC_PATHS = ["/login", "/register"]`).
+  - `Pilot Project - Ticket Management System/frontend/src/middleware.ts` — Deleted.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #16.
