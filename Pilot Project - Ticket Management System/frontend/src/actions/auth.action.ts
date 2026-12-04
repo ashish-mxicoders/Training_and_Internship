@@ -2,9 +2,8 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { API_URL } from "@/lib/server-api";
 import type { User } from "@/types";
-
-const API_URL = process.env.API_INTERNAL_URL ?? "http://localhost:5000/api";
 
 export interface AuthActionResult {
   success: boolean;

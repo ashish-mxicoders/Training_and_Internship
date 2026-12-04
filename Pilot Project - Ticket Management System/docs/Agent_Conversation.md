@@ -148,3 +148,14 @@
   - `Pilot Project - Ticket Management System/frontend/src/proxy.ts` — Replaced `middleware.ts` with Next.js 16 `proxy.ts` protecting all non-public routes by default (`PUBLIC_PATHS = ["/login", "/register"]`).
   - `Pilot Project - Ticket Management System/frontend/src/middleware.ts` — Deleted.
   - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #16.
+
+### 17. Implemented Part 7 Steps 1–3 (Centralized API, Role Routing & UI Store)
+- **User Request:** Requested implementation of Part 7 Steps 1–3 (`routes.ts`, `server-api.ts`, role-aware `proxy.ts`, `useUIStore.ts`, and refactoring `auth.action.ts` & `login/page.tsx`).
+- **Files Created/Updated:**
+  - `Pilot Project - Ticket Management System/frontend/src/lib/routes.ts` — Centralized `getHomeRoute(role)` and `canAccessPath(role, pathname)`.
+  - `Pilot Project - Ticket Management System/frontend/src/lib/server-api.ts` — Created centralized `API_URL` and `serverFetch<T>` helper attaching `HttpOnly` JWT cookie as Bearer token.
+  - `Pilot Project - Ticket Management System/frontend/src/actions/auth.action.ts` — Refactored to import `API_URL` from `@/lib/server-api`.
+  - `Pilot Project - Ticket Management System/frontend/src/app/(auth)/login/page.tsx` — Refactored to use `getHomeRoute(result.user.role)`.
+  - `Pilot Project - Ticket Management System/frontend/src/proxy.ts` — Upgraded with JWT role decoding for role-based redirects and `/admin` / `/analytics` access guards.
+  - `Pilot Project - Ticket Management System/frontend/src/store/useUIStore.ts` — Created Zustand store for sidebar collapse state.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #17.

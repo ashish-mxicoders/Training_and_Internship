@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Loader2, TicketCheck } from "lucide-react";
 import { loginAction } from "@/actions/auth.action";
+import { getHomeRoute } from "@/lib/routes";
 import { useAuthStore } from "@/store/useAuthStore";
 import { Button } from "@/components/ui/button";
 import {
@@ -43,12 +44,8 @@ export default function LoginPage() {
 
     setUser(result.user);
 
-    // Role-based redirect: Supervisor/Admin analytics par, User/Agent tickets par
-    if (result.user.role === "ADMIN" || result.user.role === "SUPERVISOR") {
-      router.push("/analytics");
-    } else {
-      router.push("/tickets");
-    }
+    // Centralized role-based redirect
+    router.push(getHomeRoute(result.user.role));
     router.refresh();
   }
 
