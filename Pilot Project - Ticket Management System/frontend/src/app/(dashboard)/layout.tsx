@@ -1,0 +1,24 @@
+import { redirect } from "next/navigation";
+import { AppShell } from "@/components/layout/AppShell";
+import { serverFetch } from "@/lib/server-api";
+import type { User } from "@/types";
+
+interface MeResponse {
+  success: boolean;
+  user?: User;
+}
+
+export default async function DashboardLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  // Server-side par Express /api/auth/me se token & user verify karein
+  const { ok, data } = await serverFetch<MeResponse>("/auth/me");
+
+  if (!ok || !data.user) {
+    redirect("/login");
+  }
+
+  return <AppShell user={data.user}>{children}</AppShell>;
+}

@@ -1,0 +1,149 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useTheme } from "next-themes";
+import { LogOut, Menu, Moon, Plus, Search, Sun, TicketCheck } from "lucide-react";
+import { logoutAction } from "@/actions/auth.action";
+import { useAuthStore } from "@/store/useAuthStore";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+
+interface TopNavProps {
+  onMobileMenuOpen: () => void;
+}
+
+export function TopNav({ onMobileMenuOpen }: TopNavProps) {
+  const user = useAuthStore((state) => state.user);
+  const clearUser = useAuthStore((state) => state.clearUser);
+  const { resolvedTheme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+
+  // Hydration mismatch se bachne ke liye client mount ke baad hi theme icon render karein
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const initials = user?.name
+    ? user.name
+        .split(" ")
+        .map((n) => n[0])
+        .join("")
+        .toUpperCase()
+        .slice(0, 2)
+    : "U";
+
+  async function handleLogout() {
+    clearUser();
+    await logoutAction();
+  }
+
+  return (
+    <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center justify-between border-b border-border bg-background px-3 md:px-4">
+      {/* Left: Mobile menu toggle + Brand */}
+      <div className="flex items-center gap-2.5">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-8 w-8 md:hidden"
+          onClick={onMobileMenuOpen}
+          aria-label="Open navigation menu"
+        >
+          <Menu className="h-4 w-4" />
+        </Button>
+
+        <div className="flex items-center gap-2">
+          <div className="flex h-7 w-7 items-center justify-center rounded bg-primary text-primary-foreground">
+            <TicketCheck className="h-4 w-4" />
+          </div>
+          <span className="text-sm font-semibold tracking-tight text-foreground">
+            Pilot Desk
+          </span>
+        </div>
+      </div>
+
+      {/* Center: Compact Search + Global Create CTA */}
+      <div className="flex items-center gap-2">
+        <div className="relative hidden sm:block w-56 lg:w-72">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            type="search"
+            placeholder="Search tickets..."
+            className="h-8 pl-8 text-xs bg-muted/50"
+            aria-label="Search tickets"
+          />
+        </div>
+
+        <Button size="sm" className="h-8 gap-1 px-2.5 text-xs font-medium" disabled title="Available in Slice 2">
+          <Plus className="h-3.5 w-3.5" />
+          <span className="hidden xs:inline sm:inline">Create</span>
+        </Button>
+      </div>
+
+      {/* Right: Theme Toggle + User Menu */}
+      <div className="flex items-center gap-1.5">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-8 w-8"
+          onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+          aria-label="Toggle color theme"
+        >
+          {mounted && resolvedTheme === "dark" ? (
+            <Sun className="h-4 w-4" />
+          ) : (
+            <Moon className="h-4 w-4" />
+          )}
+        </Button>
+
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" className="h-8 gap-2 px-1.5" aria-label="User menu">
+              <Avatar className="h-6 w-6">
+                <AvatarFallback className="bg-primary/15 text-[11px] font-semibold text-primary">
+                  {initials}
+                </AvatarFallback>
+              </Avatar>
+              <span className="hidden md:inline-block max-w-[120px] truncate text-xs font-medium">
+                {user?.name ?? "User"}
+              </span>
+            </Button>
+          </DropdownMenuTrigger>
+
+          <DropdownMenuContent align="end" className="w-56">
+            <DropdownMenuLabel className="font-normal">
+              <div className="flex flex-col gap-1">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-semibold truncate">{user?.name}</p>
+                  {user?.role && (
+                    <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
+                      {user.role}
+                    </Badge>
+                  )}
+                </div>
+                <p className="text-[11px] text-muted-foreground truncate">{user?.email}</p>
+              </div>
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onClick={handleLogout}
+              className="cursor-pointer text-xs text-destructive focus:text-destructive"
+            >
+              <LogOut className="mr-2 h-3.5 w-3.5" />
+              Log out
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    </header>
+  );
+}
