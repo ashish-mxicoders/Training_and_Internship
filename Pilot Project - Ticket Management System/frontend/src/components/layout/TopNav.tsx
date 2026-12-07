@@ -1,8 +1,16 @@
 "use client";
-
+import type { User } from "@/types";
 import { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
-import { LogOut, Menu, Moon, Plus, Search, Sun, TicketCheck } from "lucide-react";
+import {
+  LogOut,
+  Menu,
+  Moon,
+  Plus,
+  Search,
+  Sun,
+  TicketCheck,
+} from "lucide-react";
 import { logoutAction } from "@/actions/auth.action";
 import { useAuthStore } from "@/store/useAuthStore";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -19,11 +27,11 @@ import {
 import { Input } from "@/components/ui/input";
 
 interface TopNavProps {
+  user: User;
   onMobileMenuOpen: () => void;
 }
 
-export function TopNav({ onMobileMenuOpen }: TopNavProps) {
-  const user = useAuthStore((state) => state.user);
+export function TopNav({ user, onMobileMenuOpen }: TopNavProps) {
   const clearUser = useAuthStore((state) => state.clearUser);
   const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
@@ -83,7 +91,12 @@ export function TopNav({ onMobileMenuOpen }: TopNavProps) {
           />
         </div>
 
-        <Button size="sm" className="h-8 gap-1 px-2.5 text-xs font-medium" disabled title="Available in Slice 2">
+        <Button
+          size="sm"
+          className="h-8 gap-1 px-2.5 text-xs font-medium"
+          disabled
+          title="Available in Slice 2"
+        >
           <Plus className="h-3.5 w-3.5" />
           <span className="hidden xs:inline sm:inline">Create</span>
         </Button>
@@ -107,7 +120,11 @@ export function TopNav({ onMobileMenuOpen }: TopNavProps) {
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="h-8 gap-2 px-1.5" aria-label="User menu">
+            <Button
+              variant="ghost"
+              className="h-8 gap-2 px-1.5"
+              aria-label="User menu"
+            >
               <Avatar className="h-6 w-6">
                 <AvatarFallback className="bg-primary/15 text-[11px] font-semibold text-primary">
                   {initials}
@@ -125,18 +142,24 @@ export function TopNav({ onMobileMenuOpen }: TopNavProps) {
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-xs font-semibold truncate">{user?.name}</p>
                   {user?.role && (
-                    <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
+                    <Badge
+                      variant="secondary"
+                      className="text-[10px] px-1.5 py-0"
+                    >
                       {user.role}
                     </Badge>
                   )}
                 </div>
-                <p className="text-[11px] text-muted-foreground truncate">{user?.email}</p>
+                <p className="text-[11px] text-muted-foreground truncate">
+                  {user?.email}
+                </p>
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem
+              variant="destructive"
               onClick={handleLogout}
-              className="cursor-pointer text-xs text-destructive focus:text-destructive"
+              className="cursor-pointer text-xs"
             >
               <LogOut className="mr-2 h-3.5 w-3.5" />
               Log out

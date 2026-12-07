@@ -22,9 +22,10 @@ export function AppShell({ user, children }: AppShellProps) {
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
-      <TopNav onMobileMenuOpen={() => setMobileMenuOpen(true)} />
+      <TopNav user={user} onMobileMenuOpen={() => setMobileMenuOpen(true)} />
       <div className="flex flex-1 overflow-hidden">
         <Sidebar
+          user={user}
           mobileOpen={mobileMenuOpen}
           onMobileClose={() => setMobileMenuOpen(false)}
         />

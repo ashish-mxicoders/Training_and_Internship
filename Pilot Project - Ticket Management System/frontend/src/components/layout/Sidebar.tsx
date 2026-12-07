@@ -2,11 +2,18 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, ChevronLeft, ChevronRight, ShieldCheck, Ticket, X } from "lucide-react";
+import {
+  BarChart3,
+  ChevronLeft,
+  ChevronRight,
+  ShieldCheck,
+  Ticket,
+  X,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useAuthStore } from "@/store/useAuthStore";
+
 import { useUIStore } from "@/store/useUIStore";
-import type { Role } from "@/types";
+import type { User, Role } from "@/types";
 import { Button } from "@/components/ui/button";
 
 interface NavItem {
@@ -38,17 +45,17 @@ const NAV_ITEMS: NavItem[] = [
 ];
 
 interface SidebarProps {
+  user: User;
   mobileOpen: boolean;
   onMobileClose: () => void;
 }
 
-export function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
+export function Sidebar({ user, mobileOpen, onMobileClose }: SidebarProps) {
   const pathname = usePathname();
-  const user = useAuthStore((state) => state.user);
   const { sidebarCollapsed, toggleSidebar } = useUIStore();
 
   const visibleItems = NAV_ITEMS.filter((item) =>
-    user?.role ? item.roles.includes(user.role) : item.href === "/tickets"
+    user?.role ? item.roles.includes(user.role) : item.href === "/tickets",
   );
 
   const navContent = (isMobile: boolean) => (
@@ -59,7 +66,12 @@ export function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
             <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Navigation
             </span>
-            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onMobileClose}>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7"
+              onClick={onMobileClose}
+            >
               <X className="h-4 w-4" />
             </Button>
           </div>
@@ -67,7 +79,8 @@ export function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
 
         {visibleItems.map((item) => {
           const Icon = item.icon;
-          const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
+          const isActive =
+            pathname === item.href || pathname.startsWith(`${item.href}/`);
 
           return (
             <Link
@@ -80,7 +93,7 @@ export function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
                 isActive
                   ? "bg-sidebar-accent text-sidebar-accent-foreground"
                   : "text-sidebar-foreground/80 hover:bg-muted hover:text-sidebar-foreground",
-                !isMobile && sidebarCollapsed && "justify-center px-0"
+                !isMobile && sidebarCollapsed && "justify-center px-0",
               )}
             >
               <Icon className="h-4 w-4 shrink-0" />
@@ -99,9 +112,11 @@ export function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
             onClick={toggleSidebar}
             className={cn(
               "w-full h-8 text-xs text-muted-foreground hover:text-foreground",
-              sidebarCollapsed ? "justify-center px-0" : "justify-start gap-2"
+              sidebarCollapsed ? "justify-center px-0" : "justify-start gap-2",
             )}
-            aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-label={
+              sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"
+            }
           >
             {sidebarCollapsed ? (
               <ChevronRight className="h-4 w-4" />
@@ -123,7 +138,7 @@ export function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
       <aside
         className={cn(
           "hidden md:flex shrink-0 flex-col border-r border-sidebar-border transition-all duration-200",
-          sidebarCollapsed ? "w-14" : "w-56"
+          sidebarCollapsed ? "w-14" : "w-56",
         )}
       >
         {navContent(false)}

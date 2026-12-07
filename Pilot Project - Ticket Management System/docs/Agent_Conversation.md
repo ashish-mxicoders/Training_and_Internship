@@ -170,3 +170,12 @@
   - `Pilot Project - Ticket Management System/frontend/src/app/(dashboard)/tickets/page.tsx`, `analytics/page.tsx`, `admin/page.tsx` — Role-guarded dashboard starter pages.
   - `Pilot Project - Ticket Management System/frontend/src/app/page.tsx` — Root redirect to `/login` or role home route.
   - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #18.
+
+### 19. Fixed Logout Hover Styling & Global `cursor-pointer` for Interactive Elements
+- **User Request:** Asked why the Logout `DropdownMenuItem` hovered light blue with a blue icon, and requested `cursor: pointer` across all clickable buttons/icons (theme toggle, avatar menu, sidebar collapse, menu/close, etc.).
+- **Root Cause & Fixes:**
+  - `DropdownMenuItem` in `components/ui/dropdown-menu.tsx` uses `focus:bg-accent` (`#e9f2ff`) and `not-data-[variant=destructive]:focus:**:text-accent-foreground` (`#0c66e4`) unless `variant="destructive"` is passed.
+  - Tailwind v4 defaults `<button>` to `cursor: default`.
+  - Updated `TopNav.tsx` Logout item to `variant="destructive"`.
+  - Added global `cursor: pointer` rule in `globals.css` (`@layer base`) for enabled `button`, `[role="button"]`, `[role="menuitem"]`, and `a[href]`.
+  - Updated `docs/Agent_Conversation.md` with Session Log #19.
