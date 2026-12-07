@@ -118,3 +118,64 @@
 - **Files Updated:**
   - `Pilot Project - Ticket Management System/frontend/.gitignore` — Added `!.env.example`, Windows OS files (`Thumbs.db`, `desktop.ini`), and Playwright output directories (`/playwright-report`, `/test-results`).
   - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #12.
+
+### 13. Implemented Jira Design System in `frontend/src/app/globals.css`
+- **User Request:** Requested AI to implement `frontend/src/app/globals.css` with the Jira-inspired compact design system.
+- **Files Updated:**
+  - `Pilot Project - Ticket Management System/frontend/src/app/globals.css` — Configured `--radius: 0.25rem` (4px), Geist font variables, Jira Light/Dark color palettes (`#0C66E4` / `#579DFF`, slate neutrals), and `text-sm` compact base typography.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #13.
+
+### 14. Fixed `backend/src/` Folder Structure & Generated Prisma Client
+- **User Request:** Asked to create `backend/src/` and move `backend/config/` into `backend/src/config/` cleanly without breaking Prisma, and verify TypeScript compilation.
+- **Files/Folders Updated:**
+  - `Pilot Project - Ticket Management System/backend/src/config/env.ts` — Moved from `backend/config/env.ts` into `src/config/` so `tsconfig.json` includes it properly.
+  - `Pilot Project - Ticket Management System/backend/src/generated/prisma/` — Generated Prisma 7 client via `npx prisma generate`.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #14.
+
+### 15. Implemented Frontend Auth Layer (Slice 1 — Part 6)
+- **User Request:** Requested implementation of Server Actions (`registerAction`, `logoutAction`), Next.js route-protection `middleware.ts`, and responsive Jira-style `/login` and `/register` pages, plus testing instructions.
+- **Files Created/Updated:**
+  - `Pilot Project - Ticket Management System/frontend/src/actions/auth.action.ts` — Completed `registerAction` and `logoutAction` alongside `loginAction` with `HttpOnly` cookie management.
+  - `Pilot Project - Ticket Management System/frontend/src/middleware.ts` — Added edge route protection for `/tickets`, `/analytics`, `/admin`, `/login`, and `/register`.
+  - `Pilot Project - Ticket Management System/frontend/src/app/(auth)/login/page.tsx` — Built responsive Jira-inspired login UI with password visibility toggle, inline error alerts, and role-based redirects.
+  - `Pilot Project - Ticket Management System/frontend/src/app/(auth)/register/page.tsx` — Built responsive Jira-inspired customer registration UI.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #15.
+
+### 16. Migrated `middleware.ts` to Next.js 16 `proxy.ts` (Protected-by-Default)
+- **User Request:** Asked to switch `middleware.ts` to Next.js 16 `proxy.ts` using a public-allowlist (protected-by-default) pattern, and asked about using `axios` vs `fetch`.
+- **Architectural Note:** Explained keeping native `fetch` on the server (`src/lib/server-api.ts`) so Next.js `revalidateTag` / Data Cache works, while using `axios` for client-side API calls if needed.
+- **Files Created/Updated:**
+  - `Pilot Project - Ticket Management System/frontend/src/proxy.ts` — Replaced `middleware.ts` with Next.js 16 `proxy.ts` protecting all non-public routes by default (`PUBLIC_PATHS = ["/login", "/register"]`).
+  - `Pilot Project - Ticket Management System/frontend/src/middleware.ts` — Deleted.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #16.
+
+### 17. Implemented Part 7 Steps 1–3 (Centralized API, Role Routing & UI Store)
+- **User Request:** Requested implementation of Part 7 Steps 1–3 (`routes.ts`, `server-api.ts`, role-aware `proxy.ts`, `useUIStore.ts`, and refactoring `auth.action.ts` & `login/page.tsx`).
+- **Files Created/Updated:**
+  - `Pilot Project - Ticket Management System/frontend/src/lib/routes.ts` — Centralized `getHomeRoute(role)` and `canAccessPath(role, pathname)`.
+  - `Pilot Project - Ticket Management System/frontend/src/lib/server-api.ts` — Created centralized `API_URL` and `serverFetch<T>` helper attaching `HttpOnly` JWT cookie as Bearer token.
+  - `Pilot Project - Ticket Management System/frontend/src/actions/auth.action.ts` — Refactored to import `API_URL` from `@/lib/server-api`.
+  - `Pilot Project - Ticket Management System/frontend/src/app/(auth)/login/page.tsx` — Refactored to use `getHomeRoute(result.user.role)`.
+  - `Pilot Project - Ticket Management System/frontend/src/proxy.ts` — Upgraded with JWT role decoding for role-based redirects and `/admin` / `/analytics` access guards.
+  - `Pilot Project - Ticket Management System/frontend/src/store/useUIStore.ts` — Created Zustand store for sidebar collapse state.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #17.
+
+### 18. Completed Slice 1 Part 7 (AppShell, Role-Based Navigation & Dashboard Pages)
+- **User Request:** Requested implementation of Part 7 Steps 4–5 (responsive AppShell, TopNav, collapsible role-based Sidebar, protected dashboard layout and starter pages), pushing to GitHub, and drafting today's email.
+- **Files Created/Updated:**
+  - `Pilot Project - Ticket Management System/frontend/src/components/layout/TopNav.tsx` — Fixed header with mobile menu trigger, search bar, Create CTA, Light/Dark theme toggle, and user dropdown with logout.
+  - `Pilot Project - Ticket Management System/frontend/src/components/layout/Sidebar.tsx` — Collapsible desktop + mobile slide-over sidebar with role-based navigation links.
+  - `Pilot Project - Ticket Management System/frontend/src/components/layout/AppShell.tsx` — Client shell hydrating Zustand `useAuthStore` from server-fetched user.
+  - `Pilot Project - Ticket Management System/frontend/src/app/(dashboard)/layout.tsx` — Server Component verifying session via `/api/auth/me`.
+  - `Pilot Project - Ticket Management System/frontend/src/app/(dashboard)/tickets/page.tsx`, `analytics/page.tsx`, `admin/page.tsx` — Role-guarded dashboard starter pages.
+  - `Pilot Project - Ticket Management System/frontend/src/app/page.tsx` — Root redirect to `/login` or role home route.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #18.
+
+### 19. Fixed Logout Hover Styling & Global `cursor-pointer` for Interactive Elements
+- **User Request:** Asked why the Logout `DropdownMenuItem` hovered light blue with a blue icon, and requested `cursor: pointer` across all clickable buttons/icons (theme toggle, avatar menu, sidebar collapse, menu/close, etc.).
+- **Root Cause & Fixes:**
+  - `DropdownMenuItem` in `components/ui/dropdown-menu.tsx` uses `focus:bg-accent` (`#e9f2ff`) and `not-data-[variant=destructive]:focus:**:text-accent-foreground` (`#0c66e4`) unless `variant="destructive"` is passed.
+  - Tailwind v4 defaults `<button>` to `cursor: default`.
+  - Updated `TopNav.tsx` Logout item to `variant="destructive"`.
+  - Added global `cursor: pointer` rule in `globals.css` (`@layer base`) for enabled `button`, `[role="button"]`, `[role="menuitem"]`, and `a[href]`.
+  - Updated `docs/Agent_Conversation.md` with Session Log #19.
