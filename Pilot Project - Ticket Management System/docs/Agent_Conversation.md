@@ -179,3 +179,26 @@
   - Updated `TopNav.tsx` Logout item to `variant="destructive"`.
   - Added global `cursor: pointer` rule in `globals.css` (`@layer base`) for enabled `button`, `[role="button"]`, `[role="menuitem"]`, and `a[href]`.
   - Updated `docs/Agent_Conversation.md` with Session Log #19.
+
+### 20. Completed Slice 2 Part 1 (Department & Ticket Schema + Modular Seeds)
+- **User Request:** Requested completing and fixing the modular Prisma seed files (`departments.seed.ts`, `users.seed.ts`, `tickets.seed.ts`, `seed.ts`) after running the `add_departments_and_tickets` migration.
+- **Files Created/Updated:**
+  - `Pilot Project - Ticket Management System/backend/prisma/seeds/users.seed.ts` — Exported `seedUsers()`, removed premature `$disconnect()`, and linked `agent@pilot.com` to `Technical Support`.
+  - `Pilot Project - Ticket Management System/backend/prisma/seeds/tickets.seed.ts` — Created idempotent `seedTickets()` inserting 4 sample tickets across statuses and priorities.
+  - `Pilot Project - Ticket Management System/backend/prisma/seed.ts` — Created modular seed orchestrator running departments -> users -> tickets and disconnecting cleanly.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #20.
+
+### 21. Completed Slice 2 Part 2 (Backend Tickets CRUD APIs)
+- **User Request:** Asked to check/complete the 4 files in `backend/src/modules/tickets/` and explain why `updateTicket` constructs `data` conditionally instead of passing `input` directly.
+- **Files Created/Updated:**
+  - `Pilot Project - Ticket Management System/backend/src/modules/tickets/ticket.service.ts` — Completed `createTicket`, `listTickets` (with role-scoping, search, filters, pagination), `getTicketById`, and `updateTicket` (fixed `assignee` select to include `name`).
+  - `Pilot Project - Ticket Management System/backend/src/modules/tickets/ticket.controller.ts` — Created HTTP handlers (`create`, `list`, `getById`, `update`).
+  - `Pilot Project - Ticket Management System/backend/src/modules/tickets/ticket.routes.ts` — Mounted authenticated & RBAC-guarded `/api/tickets` endpoints.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #21.
+
+### 22. Added Business & RBAC Validations to Tickets Service
+- **User Request:** Asked to clean up `updateTicket` flow with a dedicated authorization helper and complete missing validations (`assertDepartmentExists`, `assertValidAssignee`, `assertTicketUpdateAllowed`).
+- **Files Updated:**
+  - `Pilot Project - Ticket Management System/backend/src/modules/tickets/ticket.service.ts` — Added `assertTicketUpdateAllowed` helper and wired `assertDepartmentExists` + `assertValidAssignee` into `updateTicket` alongside clean 4-step logic.
+  - `Pilot Project - Ticket Management System/backend/src/modules/tickets/ticket.controller.ts` — Passed `req.user!` into `ticketService.updateTicket`.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #22.
