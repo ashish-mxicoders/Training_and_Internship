@@ -1,0 +1,53 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { serverFetch } from "@/lib/server-api";
+import type { Priority, Ticket, TicketStatus } from "@/types";
+
+interface CreateTicketInput {
+  title: string;
+  description: string;
+  priority: Priority;
+  departmentId?: string;
+}
+
+interface UpdateTicketInput {
+  status?: TicketStatus;
+  priority?: Priority;
+  assigneeId?: string | null;
+  departmentId?: string | null;
+}
+
+export async function createTicketAction(input: CreateTicketInput) {
+  const { ok, data } = await serverFetch<{ success: boolean; ticket?: Ticket; message?: string }>(
+    "/tickets",
+    {
+      method: "POST",
+      body: JSON.stringify(input),
+    }
+  );
+
+  if (!ok || !data.ticket) {
+    return { success: false as const, error: data.message ?? "Failed to create ticket" };
+  }
+
+  revalidatePath("/tickets");
+  return { success: true as const, ticket: data.ticket };
+}
+
+export async function updateTicketAction(ticketId: string, input: UpdateTicketInput) {
+  const { ok, data } = await serverFetch<{ success: boolean; ticket?: Ticket; message?: string }>(
+    `/tickets/${ticketId}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    }
+  );
+
+  if (!ok || !data.ticket) {
+    return { success: false as const, error: data.message ?? "Failed to update ticket" };
+  }
+
+  revalidatePath("/tickets");
+  return { success: true as const, ticket: data.ticket };
+}

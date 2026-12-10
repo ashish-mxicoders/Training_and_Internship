@@ -29,9 +29,10 @@ import { Input } from "@/components/ui/input";
 interface TopNavProps {
   user: User;
   onMobileMenuOpen: () => void;
+  onCreateClick: () => void;
 }
 
-export function TopNav({ user, onMobileMenuOpen }: TopNavProps) {
+export function TopNav({ user, onMobileMenuOpen, onCreateClick }: TopNavProps) {
   const clearUser = useAuthStore((state) => state.clearUser);
   const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
@@ -94,8 +95,7 @@ export function TopNav({ user, onMobileMenuOpen }: TopNavProps) {
         <Button
           size="sm"
           className="h-8 gap-1 px-2.5 text-xs font-medium"
-          disabled
-          title="Available in Slice 2"
+          onClick={onCreateClick}
         >
           <Plus className="h-3.5 w-3.5" />
           <span className="hidden xs:inline sm:inline">Create</span>
