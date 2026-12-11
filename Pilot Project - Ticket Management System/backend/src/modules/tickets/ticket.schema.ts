@@ -22,6 +22,8 @@ export const listTicketsQuerySchema = z.object({
   priority: z.enum(Priority).optional(),
   departmentId: z.string().uuid().optional(),
   search: z.string().trim().optional(),
+  from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid from date (YYYY-MM-DD)").optional(),
+  to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid to date (YYYY-MM-DD)").optional(),
 });
 
 export type CreateTicketInput = z.infer<typeof createTicketSchema>;

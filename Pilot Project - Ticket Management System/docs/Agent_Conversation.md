@@ -208,3 +208,25 @@
 - **Files Updated:**
   - `Pilot Project - Ticket Management System/frontend/src/components/tickets/CreateTicketModal.tsx` — Updated `DialogContent` responsive width (`w-[95vw] sm:max-w-lg md:max-w-xl lg:max-w-2xl`).
   - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #23.
+
+### 24. Fixed Hydration Mismatch, Live Search, TopNav Search & Gold Empty-State CTA (Slice 2 Part 4)
+- **User Request:** Reported `React.FormEvent` deprecation, date locale hydration mismatch in `TicketTable`, requested live debounced search (with clickable clear `X`) in both `TicketFilters` and `TopNav`, and a golden-styled `Create Ticket` button in the empty state using a new design token.
+- **Files Updated:**
+  - `Pilot Project - Ticket Management System/frontend/src/app/globals.css` — Added `--gold` and `--gold-foreground` semantic tokens for light and dark themes.
+  - `Pilot Project - Ticket Management System/frontend/src/store/useUIStore.ts` — Added `createModalOpen` and `setCreateModalOpen` so any component can trigger `CreateTicketModal`.
+  - `Pilot Project - Ticket Management System/frontend/src/components/layout/AppShell.tsx` — Connected `CreateTicketModal` to `useUIStore`.
+  - `Pilot Project - Ticket Management System/frontend/src/components/layout/TopNav.tsx` — Wired live 300ms debounced search bar to `/tickets?search=...` with a clickable clear button.
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/TicketFilters.tsx` — Replaced `onSubmit` (`React.FormEvent`) with live 300ms debounced search and a clickable `X` clear button.
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/TicketTable.tsx` — Replaced `toLocaleDateString()` with deterministic `date-fns` `format(..., "dd MMM yyyy")` to eliminate SSR hydration mismatch, and added the golden `Create Ticket` CTA button to the empty state.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #24.
+
+### 25. Added Gold Active View Toggle & Date Range Filter with `earliestDate` Bounds (Slice 2 Part 5)
+- **User Request:** Styled the active List/Board toggle with the gold token, refined `StatusBadge` radius, and added Date Range filtering (Today, Yesterday, This Week, This Month, Custom Range) bounded by the earliest ticket date in the user's scope.
+- **Files Updated:**
+  - `Pilot Project - Ticket Management System/backend/src/modules/tickets/ticket.schema.ts` & `ticket.service.ts` — Added `from`/`to` date filtering and returned role-scoped `earliestDate` in `listTickets`.
+  - `Pilot Project - Ticket Management System/frontend/src/components/ui/button.tsx` — Added `gold` button variant.
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/TicketBadges.tsx` — Applied crisp `rounded-[3px]` uppercase styling to `StatusBadge`.
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/TicketsWorkspace.tsx` — Applied gold styling to the active List/Board toggle and forwarded `earliestDate`.
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/TicketFilters.tsx` — Added Date Range selector and custom date inputs clamped between `earliestDate` and today.
+  - `Pilot Project - Ticket Management System/frontend/src/app/(dashboard)/tickets/page.tsx` — Forwarded `from`/`to` query params and `earliestDate` to `TicketsWorkspace`.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #25.

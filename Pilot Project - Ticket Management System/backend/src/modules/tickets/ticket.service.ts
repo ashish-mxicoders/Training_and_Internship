@@ -109,27 +109,35 @@ export async function createTicket(userId: string, input: CreateTicketInput) {
 }
 
 export async function listTickets(user: JwtPayload, query: ListTicketsQuery) {
-  const where: Prisma.TicketWhereInput = {};
+  const roleWhere: Prisma.TicketWhereInput = {};
 
   // Role-Scoping: kaun kya dekh sakta hai
   if (user.role === "USER") {
-    where.creatorId = user.userId; // Customer sirf apne banaye hue tickets dekhega
+    roleWhere.creatorId = user.userId; // Customer sirf apne banaye hue tickets dekhega
   } else if (user.role === "AGENT") {
     const agent = await prisma.user.findUnique({
       where: { id: user.userId },
       select: { departmentId: true },
     });
     // Agent ko apne assigned tickets + apni team ki unassigned queue dikhegi
-    where.OR = [
+    roleWhere.OR = [
       { assigneeId: user.userId },
       ...(agent?.departmentId ? [{ departmentId: agent.departmentId, assigneeId: null }] : []),
     ];
   }
   // SUPERVISOR aur ADMIN ko saare tickets dikhenge
 
+  const where: Prisma.TicketWhereInput = { ...roleWhere };
+
   if (query.status) where.status = query.status;
   if (query.priority) where.priority = query.priority;
   if (query.departmentId) where.departmentId = query.departmentId;
+  if (query.from || query.to) {
+    where.createdAt = {
+      ...(query.from && { gte: new Date(`${query.from}T00:00:00.000Z`) }),
+      ...(query.to && { lte: new Date(`${query.to}T23:59:59.999Z`) }),
+    };
+  }
   if (query.search) {
     // AND use kiya taaki search filter Agent ke OR condition ko overwrite na kare!
     where.AND = [
@@ -144,8 +152,8 @@ export async function listTickets(user: JwtPayload, query: ListTicketsQuery) {
 
   const skip = (query.page - 1) * query.limit;
 
-  // Data aur total count parallel me fetch honge (fast!)
-  const [tickets, total] = await Promise.all([
+  // Data, total count, aur user ke scope ka sabse pehla ticket date parallel me fetch honge
+  const [tickets, total, earliest] = await Promise.all([
     prisma.ticket.findMany({
       where,
       include: TICKET_INCLUDE,
@@ -154,10 +162,16 @@ export async function listTickets(user: JwtPayload, query: ListTicketsQuery) {
       take: query.limit,
     }),
     prisma.ticket.count({ where }),
+    prisma.ticket.findFirst({
+      where: roleWhere,
+      orderBy: { createdAt: "asc" },
+      select: { createdAt: true },
+    }),
   ]);
 
   return {
     tickets,
+    earliestDate: earliest?.createdAt.toISOString() ?? null,
     pagination: {
       page: query.page,
       limit: query.limit,

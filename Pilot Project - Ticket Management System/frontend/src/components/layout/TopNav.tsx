@@ -1,6 +1,7 @@
 "use client";
 import type { User } from "@/types";
 import { useEffect, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTheme } from "next-themes";
 import {
   LogOut,
@@ -10,6 +11,7 @@ import {
   Search,
   Sun,
   TicketCheck,
+  X,
 } from "lucide-react";
 import { logoutAction } from "@/actions/auth.action";
 import { useAuthStore } from "@/store/useAuthStore";
@@ -33,14 +35,46 @@ interface TopNavProps {
 }
 
 export function TopNav({ user, onMobileMenuOpen, onCreateClick }: TopNavProps) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const clearUser = useAuthStore((state) => state.clearUser);
   const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
+  const [topSearch, setTopSearch] = useState(searchParams.get("search") ?? "");
 
   // Hydration mismatch se bachne ke liye client mount ke baad hi theme icon render karein
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  // URL me search param badle (e.g. Clear button se) toh TopNav input sync rakho
+  useEffect(() => {
+    setTopSearch(searchParams.get("search") ?? "");
+  }, [searchParams]);
+
+  // Live debounced search from TopNav -> /tickets?search=...
+  useEffect(() => {
+    const trimmed = topSearch.trim();
+    const currentSearch = searchParams.get("search") ?? "";
+    if (trimmed === currentSearch) return;
+
+    const timer = setTimeout(() => {
+      const params = new URLSearchParams(
+        pathname === "/tickets" ? searchParams.toString() : ""
+      );
+      if (trimmed) {
+        params.set("search", trimmed);
+      } else {
+        params.delete("search");
+      }
+      params.set("page", "1");
+      const qs = params.toString();
+      router.push(qs ? `/tickets?${qs}` : "/tickets");
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [topSearch, pathname, router, searchParams]);
 
   const initials = user?.name
     ? user.name
@@ -85,11 +119,23 @@ export function TopNav({ user, onMobileMenuOpen, onCreateClick }: TopNavProps) {
         <div className="relative hidden sm:block w-56 lg:w-72">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
-            type="search"
+            type="text"
             placeholder="Search tickets..."
-            className="h-8 pl-8 text-xs bg-muted/50"
+            value={topSearch}
+            onChange={(e) => setTopSearch(e.target.value)}
+            className="h-8 pl-8 pr-7 text-xs bg-muted/50"
             aria-label="Search tickets"
           />
+          {topSearch && (
+            <button
+              type="button"
+              onClick={() => setTopSearch("")}
+              aria-label="Clear top search"
+              className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer text-muted-foreground hover:text-foreground"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
 
         <Button
