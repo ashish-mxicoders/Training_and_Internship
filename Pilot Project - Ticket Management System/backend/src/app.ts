@@ -5,6 +5,9 @@ import {prisma} from "./config/prisma.js"
 import {errorHandler } from "./middlewares/error.middleware.js"
 import cookieParser from "cookie-parser";
 import authRoutes from "./modules/auth/auth.routes.js"
+import departmentRoutes from "./modules/departments/department.routes.js";
+import ticketRoutes from "./modules/tickets/ticket.routes.js";
+
 const app = express();
 
 app.use(helmet());
@@ -28,6 +31,8 @@ app.get("/api/health", async (_req , res , next)=>{
 });
 
 app.use("/api/auth",authRoutes)
+app.use("/api/departments", departmentRoutes);
+app.use("/api/tickets", ticketRoutes);
 
 //the routes will be mounted here 
 

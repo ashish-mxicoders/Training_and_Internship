@@ -179,3 +179,54 @@
   - Updated `TopNav.tsx` Logout item to `variant="destructive"`.
   - Added global `cursor: pointer` rule in `globals.css` (`@layer base`) for enabled `button`, `[role="button"]`, `[role="menuitem"]`, and `a[href]`.
   - Updated `docs/Agent_Conversation.md` with Session Log #19.
+
+### 20. Completed Slice 2 Part 1 (Department & Ticket Schema + Modular Seeds)
+- **User Request:** Requested completing and fixing the modular Prisma seed files (`departments.seed.ts`, `users.seed.ts`, `tickets.seed.ts`, `seed.ts`) after running the `add_departments_and_tickets` migration.
+- **Files Created/Updated:**
+  - `Pilot Project - Ticket Management System/backend/prisma/seeds/users.seed.ts` — Exported `seedUsers()`, removed premature `$disconnect()`, and linked `agent@pilot.com` to `Technical Support`.
+  - `Pilot Project - Ticket Management System/backend/prisma/seeds/tickets.seed.ts` — Created idempotent `seedTickets()` inserting 4 sample tickets across statuses and priorities.
+  - `Pilot Project - Ticket Management System/backend/prisma/seed.ts` — Created modular seed orchestrator running departments -> users -> tickets and disconnecting cleanly.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #20.
+
+### 21. Completed Slice 2 Part 2 (Backend Tickets CRUD APIs)
+- **User Request:** Asked to check/complete the 4 files in `backend/src/modules/tickets/` and explain why `updateTicket` constructs `data` conditionally instead of passing `input` directly.
+- **Files Created/Updated:**
+  - `Pilot Project - Ticket Management System/backend/src/modules/tickets/ticket.service.ts` — Completed `createTicket`, `listTickets` (with role-scoping, search, filters, pagination), `getTicketById`, and `updateTicket` (fixed `assignee` select to include `name`).
+  - `Pilot Project - Ticket Management System/backend/src/modules/tickets/ticket.controller.ts` — Created HTTP handlers (`create`, `list`, `getById`, `update`).
+  - `Pilot Project - Ticket Management System/backend/src/modules/tickets/ticket.routes.ts` — Mounted authenticated & RBAC-guarded `/api/tickets` endpoints.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #21.
+
+### 22. Added Business & RBAC Validations to Tickets Service
+- **User Request:** Asked to clean up `updateTicket` flow with a dedicated authorization helper and complete missing validations (`assertDepartmentExists`, `assertValidAssignee`, `assertTicketUpdateAllowed`).
+- **Files Updated:**
+  - `Pilot Project - Ticket Management System/backend/src/modules/tickets/ticket.service.ts` — Added `assertTicketUpdateAllowed` helper and wired `assertDepartmentExists` + `assertValidAssignee` into `updateTicket` alongside clean 4-step logic.
+  - `Pilot Project - Ticket Management System/backend/src/modules/tickets/ticket.controller.ts` — Passed `req.user!` into `ticketService.updateTicket`.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #22.
+
+### 23. Slice 2 Part 3 UI Polish (`CreateTicketModal.tsx`)
+- **User Request:** Implemented `CreateTicketModal.tsx`, `department-api.ts`, `Toaster`, and `AppShell`/`TopNav` wiring; requested making the Create Ticket dialog comfortably sized on larger (`xl`/`2xl`) screens.
+- **Files Updated:**
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/CreateTicketModal.tsx` — Updated `DialogContent` responsive width (`w-[95vw] sm:max-w-lg md:max-w-xl lg:max-w-2xl`).
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #23.
+
+### 24. Fixed Hydration Mismatch, Live Search, TopNav Search & Gold Empty-State CTA (Slice 2 Part 4)
+- **User Request:** Reported `React.FormEvent` deprecation, date locale hydration mismatch in `TicketTable`, requested live debounced search (with clickable clear `X`) in both `TicketFilters` and `TopNav`, and a golden-styled `Create Ticket` button in the empty state using a new design token.
+- **Files Updated:**
+  - `Pilot Project - Ticket Management System/frontend/src/app/globals.css` — Added `--gold` and `--gold-foreground` semantic tokens for light and dark themes.
+  - `Pilot Project - Ticket Management System/frontend/src/store/useUIStore.ts` — Added `createModalOpen` and `setCreateModalOpen` so any component can trigger `CreateTicketModal`.
+  - `Pilot Project - Ticket Management System/frontend/src/components/layout/AppShell.tsx` — Connected `CreateTicketModal` to `useUIStore`.
+  - `Pilot Project - Ticket Management System/frontend/src/components/layout/TopNav.tsx` — Wired live 300ms debounced search bar to `/tickets?search=...` with a clickable clear button.
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/TicketFilters.tsx` — Replaced `onSubmit` (`React.FormEvent`) with live 300ms debounced search and a clickable `X` clear button.
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/TicketTable.tsx` — Replaced `toLocaleDateString()` with deterministic `date-fns` `format(..., "dd MMM yyyy")` to eliminate SSR hydration mismatch, and added the golden `Create Ticket` CTA button to the empty state.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #24.
+
+### 25. Added Gold Active View Toggle & Date Range Filter with `earliestDate` Bounds (Slice 2 Part 5)
+- **User Request:** Styled the active List/Board toggle with the gold token, refined `StatusBadge` radius, and added Date Range filtering (Today, Yesterday, This Week, This Month, Custom Range) bounded by the earliest ticket date in the user's scope.
+- **Files Updated:**
+  - `Pilot Project - Ticket Management System/backend/src/modules/tickets/ticket.schema.ts` & `ticket.service.ts` — Added `from`/`to` date filtering and returned role-scoped `earliestDate` in `listTickets`.
+  - `Pilot Project - Ticket Management System/frontend/src/components/ui/button.tsx` — Added `gold` button variant.
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/TicketBadges.tsx` — Applied crisp `rounded-[3px]` uppercase styling to `StatusBadge`.
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/TicketsWorkspace.tsx` — Applied gold styling to the active List/Board toggle and forwarded `earliestDate`.
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/TicketFilters.tsx` — Added Date Range selector and custom date inputs clamped between `earliestDate` and today.
+  - `Pilot Project - Ticket Management System/frontend/src/app/(dashboard)/tickets/page.tsx` — Forwarded `from`/`to` query params and `earliestDate` to `TicketsWorkspace`.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #25.
