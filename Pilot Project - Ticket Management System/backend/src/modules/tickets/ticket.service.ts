@@ -82,6 +82,22 @@ async function assertTicketUpdateAllowed(
   throw new AppError(403, "Forbidden: You do not have permission to update tickets.");
 }
 
+// Helper-5 Comments aur Ticket Detail dono me yahi ek access guard reuse hoga!
+export async function assertTicketReadAccess(ticketId: string, user: JwtPayload) {
+  const ticket = await prisma.ticket.findUnique({
+    where: { id: ticketId },
+    select: { id: true, creatorId: true, assigneeId: true, departmentId: true },
+  });
+  if (!ticket) throw new AppError(404, "Ticket not found.");
+
+  if (user.role === "USER" && ticket.creatorId !== user.userId) {
+    throw new AppError(403, "Forbidden: You can only access your own tickets.");
+  }
+  if (user.role === "AGENT") {
+    await assertAgentTicketAccess(ticket, user.userId);
+  }
+  return ticket;
+}
 
 // Shared include config: har ticket query me ek hi safe shape milegi (no passwordHash leak!)
 const TICKET_INCLUDE = {
@@ -91,20 +107,33 @@ const TICKET_INCLUDE = {
 } satisfies Prisma.TicketInclude;
 
 export async function createTicket(userId: string, input: CreateTicketInput) {
-
-  if(input.departmentId){
+  if (input.departmentId) {
     await assertDepartmentExists(input.departmentId);
   }
 
-  return prisma.ticket.create({
-    data: {
-      title: input.title,
-      description: input.description,
-      priority: input.priority ?? "MEDIUM",
-      creatorId: userId,
-      departmentId: input.departmentId ?? null,
-    },
-    include: TICKET_INCLUDE,
+  return prisma.$transaction(async (tx) => {
+    const ticket = await tx.ticket.create({
+      data: {
+        title: input.title,
+        description: input.description,
+        priority: input.priority ?? "MEDIUM",
+        creatorId: userId,
+        departmentId: input.departmentId ?? null,
+      },
+      include: TICKET_INCLUDE,
+    });
+
+    await tx.auditLog.create({
+      data: {
+        action: "TICKET_CREATED",
+        oldValue: null,
+        newValue: ticket.status,
+        ticketId: ticket.id,
+        actorId: userId,
+      },
+    });
+
+    return ticket;
   });
 }
 
@@ -182,22 +211,27 @@ export async function listTickets(user: JwtPayload, query: ListTicketsQuery) {
 }
 
 export async function getTicketById(ticketId: string, user: JwtPayload) {
+  await assertTicketReadAccess(ticketId, user);
+
   const ticket = await prisma.ticket.findUnique({
     where: { id: ticketId },
-    include: TICKET_INCLUDE,
+    include: {
+      ...TICKET_INCLUDE,
+      comments: {
+        // CRITICAL SECURITY: Customer (USER) ko isInternal: true notes KABHI nahi dikhne chahiye!
+        ...(user.role === "USER" ? { where: { isInternal: false } } : {}),
+        orderBy: { createdAt: "asc" },
+        include: { author: { select: { id: true, name: true, role: true } } },
+      },
+      auditLogs: {
+        orderBy: { createdAt: "desc" },
+        include: { actor: { select: { id: true, name: true, role: true } } },
+      },
+    },
   });
 
   if (!ticket) {
     throw new AppError(404, "Ticket not found.");
-  }
-
-  // Customer kisi aur ke ticket ki ID daal kar nahi dekh sakta
-  if (user.role === "USER" && ticket.creatorId !== user.userId) {
-    throw new AppError(403, "Forbidden: You can only view your own tickets.");
-  }
-
-  if(user.role ==="AGENT"){
-    await assertAgentTicketAccess(ticket, user.userId)
   }
 
   return ticket;
@@ -221,6 +255,45 @@ export async function updateTicket(ticketId: string, user: JwtPayload, input: Up
     await assertValidAssignee(input.assigneeId);
   }
 
+  // Audit trail entries build karo (oldValue vs newValue)
+const auditEntries: Prisma.AuditLogCreateManyInput[] = [];
+if (input.status !== undefined && input.status !== existing.status) {
+  auditEntries.push({
+    action: "STATUS_CHANGED",
+    oldValue: existing.status,
+    newValue: input.status,
+    ticketId,
+    actorId: user.userId,
+  });
+}
+if (input.priority !== undefined && input.priority !== existing.priority) {
+  auditEntries.push({
+    action: "PRIORITY_CHANGED",
+    oldValue: existing.priority,
+    newValue: input.priority,
+    ticketId,
+    actorId: user.userId,
+  });
+}
+if (input.assigneeId !== undefined && input.assigneeId !== existing.assigneeId) {
+  auditEntries.push({
+    action: "ASSIGNED",
+    oldValue: existing.assigneeId ?? "Unassigned",
+    newValue: input.assigneeId ?? "Unassigned",
+    ticketId,
+    actorId: user.userId,
+  });
+}
+if (input.departmentId !== undefined && input.departmentId !== existing.departmentId) {
+  auditEntries.push({
+    action: "DEPARTMENT_CHANGED",
+    oldValue: existing.departmentId ?? "None",
+    newValue: input.departmentId ?? "None",
+    ticketId,
+    actorId: user.userId,
+  });
+}
+
   // Step 4: Sirf bheje gaye fields update karo (exactOptionalPropertyTypes safe)
   const data: Prisma.TicketUncheckedUpdateInput = {};
   if (input.status !== undefined) data.status = input.status;
@@ -228,9 +301,18 @@ export async function updateTicket(ticketId: string, user: JwtPayload, input: Up
   if (input.assigneeId !== undefined) data.assigneeId = input.assigneeId;
   if (input.departmentId !== undefined) data.departmentId = input.departmentId;
 
-  return prisma.ticket.update({
-    where: { id: ticketId },
-    data,
-    include: TICKET_INCLUDE,
+  // Step 5: Transaction: Ticket update aur AuditLog dono ek saath pass honge ya dono rollback honge!
+  return prisma.$transaction(async (tx) => {
+    const updated = await tx.ticket.update({
+      where: { id: ticketId },
+      data,
+      include: TICKET_INCLUDE,
+    });
+
+    if (auditEntries.length > 0) {
+      await tx.auditLog.createMany({ data: auditEntries });
+    }
+
+    return updated;
   });
 }

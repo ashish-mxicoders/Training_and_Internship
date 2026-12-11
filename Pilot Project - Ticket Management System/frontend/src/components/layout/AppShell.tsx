@@ -25,7 +25,7 @@ export function AppShell({ user, children, departments }: AppShellProps) {
   }, [user, setUser]);
 
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground">
+    <div className="flex h-screen flex-col overflow-hidden bg-background text-foreground">
       <TopNav
         user={user}
         onMobileMenuOpen={() => setMobileMenuOpen(true)}

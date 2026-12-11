@@ -54,3 +54,44 @@ export interface PaginationMeta {
   total: number;
   totalPages: number;
 }
+
+export type AuditAction =
+  | "TICKET_CREATED"
+  | "STATUS_CHANGED"
+  | "PRIORITY_CHANGED"
+  | "ASSIGNED"
+  | "DEPARTMENT_CHANGED";
+
+export interface TicketComment {
+  id: string;
+  body: string;
+  isInternal: boolean;
+  ticketId: string;
+  authorId: string;
+  author: { id: string; name: string; role: Role };
+  createdAt: string;
+}
+
+export interface AuditLog {
+  id: string;
+  action: AuditAction;
+  oldValue: string | null;
+  newValue: string | null;
+  ticketId: string;
+  actorId: string;
+  actor: { id: string; name: string; role: Role };
+  createdAt: string;
+}
+
+export interface TicketDetail extends Ticket {
+  comments: TicketComment[];
+  auditLogs: AuditLog[];
+}
+
+export interface StaffMember {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  departmentId: string | null;
+}

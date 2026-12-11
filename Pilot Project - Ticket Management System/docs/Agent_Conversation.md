@@ -230,3 +230,30 @@
   - `Pilot Project - Ticket Management System/frontend/src/components/tickets/TicketFilters.tsx` — Added Date Range selector and custom date inputs clamped between `earliestDate` and today.
   - `Pilot Project - Ticket Management System/frontend/src/app/(dashboard)/tickets/page.tsx` — Forwarded `from`/`to` query params and `earliestDate` to `TicketsWorkspace`.
   - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #25.
+
+### 26. Completed `ticket.service.ts` Transactional AuditLog & Access Guard (Slice 3 Part 2)
+- **User Request:** Requested updating `ticket.service.ts` with `assertTicketReadAccess`, role-filtered `comments`/`auditLogs` in `getTicketById`, and `prisma.$transaction` for atomic `AuditLog` writes, plus explaining how `tx` works.
+- **Files Updated:**
+  - `Pilot Project - Ticket Management System/backend/src/modules/tickets/ticket.service.ts` — Fixed `assertTicketReadAccess` helper, reused it in `getTicketById`, and wrapped `updateTicket` + `auditLog.createMany` in `prisma.$transaction`.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #26.
+
+### 27. Added Comments Controller & Mounted Comment Route (Slice 3 Part 2)
+- **User Request:** Requested creating `comment.controller.ts` and wiring the comment endpoint in `ticket.routes.ts`.
+- **Files Created/Updated:**
+  - `Pilot Project - Ticket Management System/backend/src/modules/comments/comment.controller.ts` — Created `create` handler calling `commentService.addComment`.
+  - `Pilot Project - Ticket Management System/backend/src/modules/tickets/ticket.routes.ts` — Mounted `POST /:id/comments` with `validateBody(createCommentSchema)`.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #27.
+
+### 28. Upgraded `TicketDetailView` with Animated Sliding Panels & Metadata Labels (Slice 3 Part 4)
+- **User Request:** Replaced stacked Description/Tabs layout with smooth left-right sliding panels (`Description` <-> `Comments` <-> `Audit Log`) controlled by gold-highlighted toggle buttons next to the ticket title, and updated right-panel metadata to show `Created By` and `Assignee`.
+- **Files Updated:**
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/TicketDetailView.tsx` — Implemented 3-panel CSS `translate-x` slider, gold active toggle buttons, and `Created By` / `Assignee` metadata rows.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #28.
+
+### 29. Added `TICKET_CREATED` AuditLog Entry on Ticket Creation (Slice 3)
+- **User Request:** Requested adding a `TICKET_CREATED` audit action so every newly created ticket automatically gets an initial audit log entry.
+- **Files Updated:**
+  - `Pilot Project - Ticket Management System/backend/prisma/schema.prisma` — Added `TICKET_CREATED` to `AuditAction` enum and applied migration `add_ticket_created_audit_action`.
+  - `Pilot Project - Ticket Management System/backend/src/modules/tickets/ticket.service.ts` — Wrapped `createTicket` in `prisma.$transaction` to atomically create the ticket and its `TICKET_CREATED` audit log.
+  - `Pilot Project - Ticket Management System/frontend/src/types/index.ts` & `TicketAuditHistory.tsx` — Added `TICKET_CREATED` type and `"created this ticket"` display label.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #29.
