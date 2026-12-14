@@ -266,3 +266,15 @@
   - `Pilot Project - Ticket Management System/backend/prisma/seeds/tickets.seed.ts` — Expanded to 10 realistic tickets across all statuses, priorities, and date ranges with public/internal comments and `AuditLog` entries.
   - `Pilot Project - Ticket Management System/backend/prisma/seed.ts` — Added `--reset` flag (`clearDatabase()`) to cleanly wipe child-to-parent tables before re-seeding.
   - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #30.
+
+### 31. Backend Hardening & Next.js 16 Server/Client Optimizations
+- **User Request:** Requested implementing backend `validateParams` (UUID validation) + JSON 404 handler, plus 5 Next.js 16 frontend optimizations (Server/Client composition splits, `next/dynamic` lazy modal, `<Suspense>` streaming, and detail loading skeleton).
+- **Files Created/Updated:**
+  - `Pilot Project - Ticket Management System/backend/src/middlewares/validate.middleware.ts`, `ticket.schema.ts`, `ticket.routes.ts` — Added `validateParams(ticketIdParamSchema)` on `:id` routes.
+  - `Pilot Project - Ticket Management System/backend/src/app.ts` — Added JSON 404 fallback middleware before `errorHandler`.
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/TicketPagination.tsx` & `EmptyTicketsState.tsx` — Extracted small client leaves so `TicketTable.tsx` is a pure Server Component.
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/TicketsWorkspace.tsx` & `tickets/page.tsx` — Passed server-rendered `tableSlot` and wrapped data loading in `<Suspense>`.
+  - `Pilot Project - Ticket Management System/frontend/src/components/layout/AppShell.tsx` — Lazy-loaded `CreateTicketModal` with `next/dynamic` (`ssr: false`).
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/TicketDetailView.tsx` & `tickets/[id]/page.tsx` — Applied Server/Client composition slots (`descriptionSlot`, `historySlot`).
+  - `Pilot Project - Ticket Management System/frontend/src/app/(dashboard)/tickets/[id]/loading.tsx` — Created two-column streaming skeleton.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #31.

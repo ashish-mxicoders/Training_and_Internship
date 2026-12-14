@@ -26,7 +26,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { PriorityBadge, StatusBadge } from "./TicketBadges";
-import { TicketAuditHistory } from "./TicketAuditHistory";
 import { TicketComments } from "./TicketComments";
 
 interface TicketDetailViewProps {
@@ -35,6 +34,9 @@ interface TicketDetailViewProps {
   staff: StaffMember[];
   currentUserId: string;
   userRole: Role;
+  // Server-rendered static slots (Composition Pattern: 0 client JS for Description & Audit History)
+  descriptionSlot: React.ReactNode;
+  historySlot: React.ReactNode;
 }
 
 export function TicketDetailView({
@@ -43,6 +45,8 @@ export function TicketDetailView({
   staff,
   currentUserId,
   userRole,
+  descriptionSlot,
+  historySlot,
 }: TicketDetailViewProps) {
   const isStaff = userRole !== "USER";
   const isLeadOrAdmin = userRole === "SUPERVISOR" || userRole === "ADMIN";
@@ -55,12 +59,8 @@ export function TicketDetailView({
     setActivePanel((prev) => (prev === panel ? "description" : panel));
   }
 
-  const trackTranslate =
-    activePanel === "description"
-      ? "translate-x-0"
-      : activePanel === "comments"
-        ? "-translate-x-1/3"
-        : "-translate-x-2/3";
+  const panelIndex =
+    activePanel === "description" ? 0 : activePanel === "comments" ? 1 : 2;
 
   async function handleFieldUpdate(patch: {
     status?: TicketStatus;
@@ -103,8 +103,8 @@ export function TicketDetailView({
         </span>
       </div>
 
-      {/* 2-Column Layout */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
+      {/* 2-Column Layout: minmax(0,1fr) prevents sliding track from expanding grid column */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         {/* Left Column: Title + Slide Toggle Buttons + Sliding Content Viewport */}
         <div className="min-w-0 space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -149,29 +149,17 @@ export function TicketDetailView({
             </div>
           </div>
 
-          {/* Sliding 3-panel track: Description <-> Comments <-> Audit Log */}
-          <div className="overflow-hidden">
+          {/* Sliding 3-panel viewport: each panel is w-full shrink-0, track translates -0% / -100% / -200% */}
+          <div className="w-full overflow-hidden">
             <div
-              className={`flex w-[300%] items-start transition-transform duration-300 ease-in-out ${trackTranslate}`}
+              className="flex w-full items-start transition-transform duration-300 ease-in-out"
+              style={{ transform: `translateX(-${panelIndex * 100}%)` }}
             >
-              {/* Panel 1: Description */}
-              <div className="w-1/3 shrink-0 pr-0.5">
-                <Card className="border-border">
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      Description
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="min-h-[220px] max-h-[160vh] overflow-y-auto pb-6">
-                    <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground/90">
-                      {ticket.description}
-                    </p>
-                  </CardContent>
-                </Card>
-              </div>
+              {/* Panel 1: Description (Server-rendered slot) */}
+              <div className="w-full shrink-0">{descriptionSlot}</div>
 
               {/* Panel 2: Comments */}
-              <div className="w-1/3 shrink-0 px-0.5 max-h-[160vh] overflow-y-auto pb-4">
+              <div className="w-full shrink-0 max-h-[160vh] overflow-y-auto pb-4">
                 <TicketComments
                   ticketId={ticket.id}
                   comments={ticket.comments}
@@ -179,9 +167,9 @@ export function TicketDetailView({
                 />
               </div>
 
-              {/* Panel 3: Audit Log */}
-              <div className="w-1/3 shrink-0 pl-0.5 max-h-[160vh] overflow-y-auto pb-4">
-                <TicketAuditHistory logs={ticket.auditLogs} />
+              {/* Panel 3: Audit Log (Server-rendered slot) */}
+              <div className="w-full shrink-0 max-h-[160vh] overflow-y-auto pb-4">
+                {historySlot}
               </div>
             </div>
           </div>

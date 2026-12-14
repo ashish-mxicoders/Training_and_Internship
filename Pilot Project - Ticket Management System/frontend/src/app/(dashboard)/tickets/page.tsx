@@ -1,5 +1,8 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { TicketTable } from "@/components/tickets/TicketTable";
 import { TicketsWorkspace } from "@/components/tickets/TicketsWorkspace";
+import { Skeleton } from "@/components/ui/skeleton";
 import { getDepartments } from "@/lib/department-api";
 import { serverFetch } from "@/lib/server-api";
 import type { PaginationMeta, Ticket, User } from "@/types";
@@ -29,7 +32,25 @@ interface TicketsPageProps {
   }>;
 }
 
-export default async function TicketsPage({ searchParams }: TicketsPageProps) {
+function TicketsStreamFallback() {
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-2">
+        <Skeleton className="h-8 w-56" />
+        <Skeleton className="h-8 w-34" />
+        <Skeleton className="h-8 w-32" />
+        <Skeleton className="h-8 w-40" />
+      </div>
+      <div className="space-y-2 rounded border border-border p-3">
+        {Array.from({ length: 6 }).map((_, i) => (
+          <Skeleton key={i} className="h-9 w-full" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+async function TicketsDataSection({ searchParams }: TicketsPageProps) {
   const sp = await searchParams;
   const query = new URLSearchParams();
 
@@ -60,6 +81,18 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
       : { page: 1, limit: 20, total: 0, totalPages: 1 };
 
   return (
+    <TicketsWorkspace
+      tickets={tickets}
+      departments={departments}
+      userRole={meRes.data.user.role}
+      earliestDate={ticketsRes.ok ? ticketsRes.data.earliestDate : null}
+      tableSlot={<TicketTable tickets={tickets} pagination={pagination} />}
+    />
+  );
+}
+
+export default function TicketsPage({ searchParams }: TicketsPageProps) {
+  return (
     <div className="space-y-4">
       <div>
         <h1 className="text-lg font-semibold tracking-tight">Tickets</h1>
@@ -68,13 +101,10 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
         </p>
       </div>
 
-      <TicketsWorkspace
-        tickets={tickets}
-        pagination={pagination}
-        departments={departments}
-        userRole={meRes.data.user.role}
-        earliestDate={ticketsRes.ok ? ticketsRes.data.earliestDate : null}
-      />
+      {/* Suspense Streaming: Header turant dikhega jabki tickets data stream hota hai */}
+      <Suspense fallback={<TicketsStreamFallback />}>
+        <TicketsDataSection searchParams={searchParams} />
+      </Suspense>
     </div>
   );
 }

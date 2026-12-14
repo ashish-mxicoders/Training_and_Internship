@@ -2,26 +2,26 @@
 
 import { LayoutGrid, List } from "lucide-react";
 import { useUIStore } from "@/store/useUIStore";
-import type { Department, PaginationMeta, Role, Ticket } from "@/types";
+import type { Department, Role, Ticket } from "@/types";
 import { Button } from "@/components/ui/button";
 import { TicketBoard } from "./TicketBoard";
 import { TicketFilters } from "./TicketFilters";
-import { TicketTable } from "./TicketTable";
 
 interface TicketsWorkspaceProps {
   tickets: Ticket[];
-  pagination: PaginationMeta;
   departments: Department[];
   userRole: Role;
   earliestDate?: string | null;
+  // Server-rendered TicketTable slot (0 client JS for table rows!)
+  tableSlot: React.ReactNode;
 }
 
 export function TicketsWorkspace({
   tickets,
-  pagination,
   departments,
   userRole,
   earliestDate,
+  tableSlot,
 }: TicketsWorkspaceProps) {
   const { ticketView, setTicketView } = useUIStore();
 
@@ -64,7 +64,7 @@ export function TicketsWorkspace({
       </div>
 
       {ticketView === "list" ? (
-        <TicketTable tickets={tickets} pagination={pagination} />
+        tableSlot
       ) : (
         <TicketBoard tickets={tickets} userRole={userRole} />
       )}
