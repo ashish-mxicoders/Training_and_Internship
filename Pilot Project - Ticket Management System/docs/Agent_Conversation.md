@@ -257,3 +257,12 @@
   - `Pilot Project - Ticket Management System/backend/src/modules/tickets/ticket.service.ts` — Wrapped `createTicket` in `prisma.$transaction` to atomically create the ticket and its `TICKET_CREATED` audit log.
   - `Pilot Project - Ticket Management System/frontend/src/types/index.ts` & `TicketAuditHistory.tsx` — Added `TICKET_CREATED` type and `"created this ticket"` display label.
   - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #29.
+
+### 30. Reset Database & Expanded Modular Seed Data
+- **User Request:** Requested deleting all old seed data and creating richer seed files with more diverse users, departments, tickets, comments, and audit logs, then seeding the database.
+- **Files Updated:**
+  - `Pilot Project - Ticket Management System/backend/prisma/seeds/departments.seed.ts` — Expanded to 5 departments (`Technical Support`, `Billing & Payments`, `Account & Access`, `DevOps & Infrastructure`, `General Inquiry`).
+  - `Pilot Project - Ticket Management System/backend/prisma/seeds/users.seed.ts` — Expanded to 9 users across `ADMIN`, `SUPERVISOR`, `AGENT` (linked to departments), and `USER` roles.
+  - `Pilot Project - Ticket Management System/backend/prisma/seeds/tickets.seed.ts` — Expanded to 10 realistic tickets across all statuses, priorities, and date ranges with public/internal comments and `AuditLog` entries.
+  - `Pilot Project - Ticket Management System/backend/prisma/seed.ts` — Added `--reset` flag (`clearDatabase()`) to cleanly wipe child-to-parent tables before re-seeding.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #30.

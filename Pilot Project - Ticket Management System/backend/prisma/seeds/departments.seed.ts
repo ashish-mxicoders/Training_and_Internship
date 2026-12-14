@@ -5,15 +5,16 @@ export async function seedDepartments() {
     { name: "Technical Support", description: "Bugs, crashes, API & login issues" },
     { name: "Billing & Payments", description: "Invoices, refunds & subscriptions" },
     { name: "Account & Access", description: "Permissions, roles & password resets" },
+    { name: "DevOps & Infrastructure", description: "Cloud outages, deployments & CI/CD" },
     { name: "General Inquiry", description: "Product questions & feedback" },
   ];
 
   for (const dept of departments) {
     await prisma.department.upsert({
       where: { name: dept.name },
-      update: {},
+      update: { description: dept.description },
       create: dept,
     });
   }
-  console.log("✅ Seeded 4 departments");
+  console.log(`✅ Seeded ${departments.length} departments`);
 }
