@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { serverFetch } from "@/lib/server-api";
-import type { Priority, Ticket, TicketStatus } from "@/types";
+import type { Priority, Ticket, TicketComment, TicketStatus } from "@/types";
 
 interface CreateTicketInput {
   title: string;
@@ -49,5 +49,28 @@ export async function updateTicketAction(ticketId: string, input: UpdateTicketIn
   }
 
   revalidatePath("/tickets");
+  revalidatePath(`/tickets/${ticketId}`);
   return { success: true as const, ticket: data.ticket };
+}
+
+export async function addCommentAction(
+  ticketId: string,
+  body: string,
+  isInternal: boolean
+) {
+  const { ok, data } = await serverFetch<{
+    success: boolean;
+    comment?: TicketComment;
+    message?: string;
+  }>(`/tickets/${ticketId}/comments`, {
+    method: "POST",
+    body: JSON.stringify({ body, isInternal }),
+  });
+
+  if (!ok || !data.comment) {
+    return { success: false as const, error: data.message ?? "Failed to post comment" };
+  }
+
+  revalidatePath(`/tickets/${ticketId}`);
+  return { success: true as const, comment: data.comment };
 }

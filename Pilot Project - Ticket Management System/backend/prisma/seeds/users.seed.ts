@@ -5,37 +5,37 @@ import { Role } from "../../src/generated/prisma/client.js";
 export async function seedUsers() {
   const passwordHash = await bcrypt.hash("Password@123", 10);
 
-  // Support Agent ko default Technical Support department se link karne ke liye fetch karein
-  const techDept = await prisma.department.findUnique({
-    where: { name: "Technical Support" },
+  const departments = await prisma.department.findMany({
+    select: { id: true, name: true },
   });
+  const deptByName = new Map(departments.map((d) => [d.name, d.id]));
 
   const users = [
-    { name: "System Admin", email: "admin@pilot.com", role: Role.ADMIN, departmentId: null },
-    { name: "Team Supervisor", email: "supervisor@pilot.com", role: Role.SUPERVISOR, departmentId: null },
-    {
-      name: "Support Agent",
-      email: "agent@pilot.com",
-      role: Role.AGENT,
-      departmentId: techDept?.id ?? null,
-    },
-    { name: "Demo Customer", email: "user@pilot.com", role: Role.USER, departmentId: null },
+    { name: "System Admin", email: "admin@pilot.com", role: Role.ADMIN, dept: null },
+    { name: "Rohan Mehta", email: "supervisor@pilot.com", role: Role.SUPERVISOR, dept: null },
+    { name: "Priya Sharma", email: "priya.lead@pilot.com", role: Role.SUPERVISOR, dept: null },
+    { name: "Support Agent", email: "agent@pilot.com", role: Role.AGENT, dept: "Technical Support" },
+    { name: "Karan Verma", email: "karan.billing@pilot.com", role: Role.AGENT, dept: "Billing & Payments" },
+    { name: "Neha Patel", email: "neha.devops@pilot.com", role: Role.AGENT, dept: "DevOps & Infrastructure" },
+    { name: "Demo Customer", email: "user@pilot.com", role: Role.USER, dept: null },
+    { name: "Ananya Iyer", email: "ananya@acme.io", role: Role.USER, dept: null },
+    { name: "Vikram Singh", email: "vikram@startup.in", role: Role.USER, dept: null },
   ];
 
   for (const u of users) {
+    const departmentId = u.dept ? (deptByName.get(u.dept) ?? null) : null;
     await prisma.user.upsert({
       where: { email: u.email },
-      // Agar agent pehle se exist karta hai toh usko departmentId link kar do
-      update: u.departmentId ? { departmentId: u.departmentId } : {},
+      update: { name: u.name, role: u.role, departmentId },
       create: {
         name: u.name,
         email: u.email,
         passwordHash,
         role: u.role,
-        departmentId: u.departmentId,
+        departmentId,
       },
     });
   }
 
-  console.log("✅ Seeded 4 users (Password: Password@123)");
+  console.log(`✅ Seeded ${users.length} users (Password: Password@123)`);
 }

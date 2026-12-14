@@ -7,7 +7,7 @@ import cookieParser from "cookie-parser";
 import authRoutes from "./modules/auth/auth.routes.js"
 import departmentRoutes from "./modules/departments/department.routes.js";
 import ticketRoutes from "./modules/tickets/ticket.routes.js";
-
+import userRoutes from "./modules/users/user.routes.js"
 const app = express();
 
 app.use(helmet());
@@ -33,6 +33,8 @@ app.get("/api/health", async (_req , res , next)=>{
 app.use("/api/auth",authRoutes)
 app.use("/api/departments", departmentRoutes);
 app.use("/api/tickets", ticketRoutes);
+app.use("/api/users", userRoutes);
+
 
 //the routes will be mounted here 
 
