@@ -46,6 +46,12 @@ export interface Ticket {
   department: { id: string; name: string } | null;
   createdAt: string;
   updatedAt: string;
+  isEscalated: boolean;
+aiStatus: AiStatus;
+aiSentiment: Sentiment | null;
+aiReasoning: string | null;
+aiSummary: string | null;
+aiSuggestedReply: string | null;
 }
 
 export interface PaginationMeta {
@@ -61,6 +67,7 @@ export type AuditAction =
   | "PRIORITY_CHANGED"
   | "ASSIGNED"
   | "DEPARTMENT_CHANGED";
+   "AI_TRIAGED"
 
 export interface TicketComment {
   id: string;
@@ -95,3 +102,6 @@ export interface StaffMember {
   role: Role;
   departmentId: string | null;
 }
+
+export type Sentiment = "POSITIVE" | "NEUTRAL" | "NEGATIVE" | "ANGRY";
+export type AiStatus = "PENDING" | "COMPLETED" | "FAILED" | "SKIPPED";

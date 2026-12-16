@@ -6,6 +6,7 @@ import * as commentController from "../comments/comment.controller.js";
 import { createCommentSchema } from "../comments/comment.schema.js";
 import * as ticketController from "./ticket.controller.js";
 import { createTicketSchema, ticketIdParamSchema, updateTicketSchema } from "./ticket.schema.js";
+import * as aiController from "../ai/ai.controller.js";
 
 const router = Router();
 router.use(authenticate); // Niche ke saare ticket routes par login zaroori hai
@@ -27,6 +28,21 @@ router.post(
   validateParams(ticketIdParamSchema),
   validateBody(createCommentSchema),
   commentController.create
+);
+
+// On-demand AI endpoints (Sirf Support Staff ke liye)
+router.post(
+  "/:id/ai/summarize",
+  validateParams(ticketIdParamSchema),
+  requireRole("AGENT", "SUPERVISOR", "ADMIN"),
+  aiController.summarize
+);
+
+router.post(
+  "/:id/ai/draft-reply",
+  validateParams(ticketIdParamSchema),
+  requireRole("AGENT", "SUPERVISOR", "ADMIN"),
+  aiController.draftReply
 );
 
 export default router;

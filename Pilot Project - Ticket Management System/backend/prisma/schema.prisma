@@ -95,6 +95,13 @@ model Ticket {
   comments  Comment[]
   auditLogs AuditLog[]
 
+  isEscalated      Boolean    @default(false)
+  aiStatus         AiStatus   @default(PENDING)
+  aiSentiment      Sentiment?
+  aiReasoning      String?
+  aiSummary        String?
+  aiSuggestedReply String?
+
   updatedAt DateTime @updatedAt
 
   // Composite & FK indexes: filter queries fast rakhne ke liye
@@ -102,6 +109,8 @@ model Ticket {
   @@index([creatorId])
   @@index([assigneeId])
   @@index([departmentId])
+  @@index([aiSentiment])
+  @@index([isEscalated])
   @@map("tickets")
 }
 
@@ -111,6 +120,7 @@ enum AuditAction {
   PRIORITY_CHANGED
   ASSIGNED
   DEPARTMENT_CHANGED
+  AI_TRIAGED
 }
 
 model Comment {
@@ -148,4 +158,18 @@ model AuditLog {
 
   @@index([ticketId, createdAt])
   @@map("audit_logs")
+}
+
+enum Sentiment {
+  POSITIVE
+  NEUTRAL
+  NEGATIVE
+  ANGRY
+}
+
+enum AiStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  SKIPPED
 }
