@@ -3,6 +3,7 @@ import type { Prisma } from "../../generated/prisma/client.js";
 import type { JwtPayload } from "../../middlewares/auth.middleware.js";
 import { AppError } from "../../utils/AppError.js";
 import type { CreateTicketInput, ListTicketsQuery, UpdateTicketInput } from "./ticket.schema.js";
+import { enqueueTicketTriage } from "../../queues/ticket.queue.js";
 
 // Helper 1: Check karo ki department DB me sach me exist karta hai (P2003 500 crash se bachne ke liye)
 async function assertDepartmentExists(departmentId:string){
@@ -111,8 +112,8 @@ export async function createTicket(userId: string, input: CreateTicketInput) {
     await assertDepartmentExists(input.departmentId);
   }
 
-  return prisma.$transaction(async (tx) => {
-    const ticket = await tx.ticket.create({
+  const ticket = await prisma.$transaction(async (tx) => {
+    const created = await tx.ticket.create({
       data: {
         title: input.title,
         description: input.description,
@@ -127,14 +128,18 @@ export async function createTicket(userId: string, input: CreateTicketInput) {
       data: {
         action: "TICKET_CREATED",
         oldValue: null,
-        newValue: ticket.status,
-        ticketId: ticket.id,
+        newValue: created.status,
+        ticketId: created.id,
         actorId: userId,
       },
     });
 
-    return ticket;
+    return created;
   });
+
+  // Non-blocking background AI triage job push karo (user ko wait nahi karna padega!)
+  await enqueueTicketTriage(ticket.id);
+  return ticket;
 }
 
 export async function listTickets(user: JwtPayload, query: ListTicketsQuery) {

@@ -12,6 +12,7 @@ export async function enqueueTicketTriage(ticketId: string) {
       "triage",
       { ticketId },
       {
+        jobId: ticketId, // Unique Redis key per ticket (bull:ticket-triage:<ticketId>) - prevents duplicate jobs
         attempts: 3, // Gemini API temporary fail ho toh 3 baar retry karega
         backoff: { type: "exponential", delay: 2000 },
         removeOnComplete: 100,

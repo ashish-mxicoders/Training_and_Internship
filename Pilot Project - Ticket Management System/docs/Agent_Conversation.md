@@ -278,3 +278,35 @@
   - `Pilot Project - Ticket Management System/frontend/src/components/tickets/TicketDetailView.tsx` & `tickets/[id]/page.tsx` — Applied Server/Client composition slots (`descriptionSlot`, `historySlot`).
   - `Pilot Project - Ticket Management System/frontend/src/app/(dashboard)/tickets/[id]/loading.tsx` — Created two-column streaming skeleton.
   - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #31.
+
+### 32. Set Custom `jobId: ticketId` in BullMQ Queue (Slice 4 Part 2)
+- **User Request:** Requested setting a custom `jobId: ticketId` in `ticket.queue.ts` so Redis job keys are uniquely tied to each ticket ID.
+- **Files Updated:**
+  - `Pilot Project - Ticket Management System/backend/src/queues/ticket.queue.ts` — Added `jobId: ticketId` to `ticketTriageQueue.add(...)` options.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #32.
+
+### 33. Enqueued AI Triage Job on Ticket Creation (`ticket.service.ts`)
+- **User Request:** Requested wiring `enqueueTicketTriage(ticket.id)` inside `createTicket` in `ticket.service.ts`.
+- **Files Updated:**
+  - `Pilot Project - Ticket Management System/backend/src/modules/tickets/ticket.service.ts` — Saved `$transaction` result as `ticket`, called `await enqueueTicketTriage(ticket.id)`, and returned `ticket`.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #33.
+
+### 34. Added RBAC-Protected Bull Board Queue UI (`/admin/queues`)
+- **User Request:** Requested installing Bull Board and restricting queue dashboard access to `ADMIN`, `SUPERVISOR`, and `AGENT` roles.
+- **Files Created/Updated:**
+  - `Pilot Project - Ticket Management System/backend/package.json` — Installed `@bull-board/api` and `@bull-board/express`.
+  - `Pilot Project - Ticket Management System/backend/src/queues/bull-board.ts` — Configured `ExpressAdapter` and `createBullBoard` for `ticketTriageQueue`.
+  - `Pilot Project - Ticket Management System/backend/src/app.ts` — Mounted `/admin/queues` behind `authenticate` and `requireRole("AGENT", "SUPERVISOR", "ADMIN")` with route-scoped CSP relaxation for the Bull Board UI.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #34.
+
+### 35. Bull Board Progress/ReturnValue Upgrade, Faster Gemini Model & Post-Slice 6 Ideas
+- **User Request:**
+  1. Noted slow triage time and `returnValue: null` / empty `Progress` in Bull Board.
+  2. Decided Customers (`USER`) should NOT select or see `Priority` (or internal AI insights), and dashboard should auto-refresh when `PENDING` AI jobs finish.
+  3. Logged future **Post-Slice 6 Backlog** ideas (to build after finishing the 16-week roadmap):
+     - **Multi-Tenant Workspaces / Organizations:** Public vs Private workspaces, custom workspace URLs, invite/remove members, per-workspace roles & ticket isolation.
+     - **Internal Staff-Only Tickets:** Staff-created internal tickets (with or without a customer) and a customer-visibility toggle.
+- **Files Updated:**
+  - `Pilot Project - Ticket Management System/backend/src/modules/ai/gemini.client.ts` — Switched `GEMINI_MODEL` to `gemini-2.5-flash-lite` for faster triage (~1–2s) and higher free-tier limits.
+  - `Pilot Project - Ticket Management System/backend/src/queues/ticket.worker.ts` — Added `job.updateProgress(...)`, `job.log(...)`, and returned the structured Gemini result so Bull Board displays `returnValue`, `Progress`, and `Logs`.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #35.
