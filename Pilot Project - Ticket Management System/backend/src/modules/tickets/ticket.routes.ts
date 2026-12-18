@@ -59,4 +59,11 @@ router.post(
   aiController.draftReply
 );
 
+router.post(
+  "/:id/ai/retry",
+  validateParams(ticketIdParamSchema),
+  requireRole("AGENT", "SUPERVISOR", "ADMIN"),
+  aiController.retryTriage
+);
+
 export default router;

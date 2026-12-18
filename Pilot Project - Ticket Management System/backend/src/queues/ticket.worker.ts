@@ -4,6 +4,7 @@ import { logger } from "../config/logger.js";
 import { prisma } from "../config/prisma.js";
 import { redisConnection } from "../config/redis.js";
 import { triageTicketWithAI } from "../modules/ai/ai.service.js";
+import { enqueuePendingTickets } from "./ticket.queue.js";
 
 interface TriageJobData {
   ticketId: string;
@@ -115,5 +116,6 @@ export function startTicketWorker() {
   });
 
   logger.info("👷 BullMQ ticket-triage worker started");
+  void enqueuePendingTickets();
   return worker;
 }

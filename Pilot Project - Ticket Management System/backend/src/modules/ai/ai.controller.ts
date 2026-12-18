@@ -26,3 +26,15 @@ export async function draftReply(req: Request, res: Response, next: NextFunction
     next(err);
   }
 }
+
+export async function retryTriage(req: Request, res: Response, next: NextFunction) {
+  try {
+    const ticketId = req.params.id as string;
+    await assertTicketReadAccess(ticketId, req.user!);
+
+    const result = await aiService.retryTicketTriage(ticketId);
+    res.json({ success: true, ...result });
+  } catch (err) {
+    next(err);
+  }
+}

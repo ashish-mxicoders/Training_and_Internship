@@ -2,6 +2,7 @@ import { Type } from "@google/genai";
 import { z } from "zod";
 import { prisma } from "../../config/prisma.js";
 import { Priority, Sentiment } from "../../generated/prisma/client.js";
+import { enqueueTicketTriage } from "../../queues/ticket.queue.js";
 import { AppError } from "../../utils/AppError.js";
 import { GEMINI_MODEL, geminiClient } from "./gemini.client.js";
 
@@ -134,4 +135,23 @@ export async function draftAgentReply(ticketId: string) {
   });
 
   return { aiSuggestedReply };
+}
+
+// 4. Manual Retry for AI Triage (Staff only)
+export async function retryTicketTriage(ticketId: string) {
+  const ticket = await prisma.ticket.findUnique({
+    where: { id: ticketId },
+    select: { id: true, deletedAt: true },
+  });
+  if (!ticket || ticket.deletedAt) {
+    throw new AppError(404, "Ticket not found.");
+  }
+
+  await prisma.ticket.update({
+    where: { id: ticketId },
+    data: { aiStatus: "PENDING" },
+  });
+
+  await enqueueTicketTriage(ticketId, { forceRetry: true });
+  return { aiStatus: "PENDING" as const };
 }

@@ -101,8 +101,20 @@ export function TicketTable({ tickets, pagination, userRole }: TicketTableProps)
                         {t.aiSentiment ? (
                           <SentimentBadge sentiment={t.aiSentiment} />
                         ) : (
-                          <span className="text-[11px] text-muted-foreground">
-                            {t.aiStatus === "PENDING" ? "Analyzing..." : "—"}
+                          <span
+                            className={`text-[11px] ${
+                              t.aiStatus === "FAILED"
+                                ? "text-destructive font-medium"
+                                : "text-muted-foreground"
+                            }`}
+                          >
+                            {t.aiStatus === "PENDING"
+                              ? "Analyzing..."
+                              : t.aiStatus === "FAILED"
+                                ? "Failed"
+                                : t.aiStatus === "SKIPPED"
+                                  ? "Skipped"
+                                  : "—"}
                           </span>
                         )}
                         {t.isEscalated && <EscalatedBadge toRole={t.escalatedToRole} />}

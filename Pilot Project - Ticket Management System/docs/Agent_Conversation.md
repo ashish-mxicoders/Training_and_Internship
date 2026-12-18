@@ -386,3 +386,13 @@
   - `Pilot Project - Ticket Management System/frontend/src/app/(dashboard)/admin/page.tsx` — Fetched `/users` for both `ADMIN` and `SUPERVISOR`.
   - `Pilot Project - Ticket Management System/frontend/src/components/admin/AdminWorkspace.tsx` — Added Department search/sort, User search/role-filter/status-filter/sort, Joined date column, and Supervisor UI guards (disabled `SUPERVISOR`/`ADMIN` role options and locked `SUPERVISOR`/`ADMIN` target rows).
   - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #43.
+
+### 44. Auto-Backfill Pending Tickets into BullMQ, Manual AI Retry & Bounded Polling
+- **User Request:** Requested enqueuing all existing `PENDING` tickets into BullMQ on startup so seeded/missed tickets get processed (or marked `FAILED`/`SKIPPED` after 3 attempts), adding a manual `"Retry AI Triage"` button for staff, and capping polling so `/tickets` never refreshes infinitely if AI/Redis is down.
+- **Files Updated:**
+  - `Pilot Project - Ticket Management System/backend/src/queues/ticket.queue.ts`, `ticket.worker.ts` — Added `enqueuePendingTickets()` backfill on worker startup, `forceRetry` support (removing stale job ID before re-queueing), and Redis-down `FAILED` fallback.
+  - `Pilot Project - Ticket Management System/backend/src/modules/ai/ai.service.ts`, `ai.controller.ts`, `ticket.routes.ts` — Added `POST /api/tickets/:id/ai/retry` (`AGENT`, `SUPERVISOR`, `ADMIN`) to reset `aiStatus: "PENDING"` and re-enqueue.
+  - `Pilot Project - Ticket Management System/frontend/src/actions/ticket.action.ts` — Added `retryTriageAction`.
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/AIPanel.tsx`, `TicketTable.tsx` — Added `"Retry AI Triage"` button for staff when `aiStatus !== "COMPLETED"` and clear `Failed`/`Skipped` labels in table.
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/AutoRefreshPending.tsx` — Added `MAX_POLL_ATTEMPTS = 15` cap and tab visibility check to prevent infinite refresh loops.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #44.

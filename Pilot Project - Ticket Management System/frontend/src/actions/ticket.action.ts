@@ -151,3 +151,19 @@ export async function closeTicketAction(ticketId: string) {
   revalidatePath(`/tickets/${ticketId}`);
   return { success: true as const, ticket: data.ticket };
 }
+
+export async function retryTriageAction(ticketId: string) {
+  const { ok, data } = await serverFetch<{
+    success: boolean;
+    aiStatus?: string;
+    message?: string;
+  }>(`/tickets/${ticketId}/ai/retry`, { method: "POST" });
+
+  if (!ok) {
+    return { success: false as const, error: data.message ?? "Failed to retry AI triage" };
+  }
+
+  revalidatePath("/tickets");
+  revalidatePath(`/tickets/${ticketId}`);
+  return { success: true as const };
+}
