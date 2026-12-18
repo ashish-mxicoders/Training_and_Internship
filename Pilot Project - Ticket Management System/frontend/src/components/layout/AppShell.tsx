@@ -49,6 +49,7 @@ export function AppShell({ user, children, departments }: AppShellProps) {
             open={createModalOpen}
             onOpenChange={setCreateModalOpen}
             departments={departments}
+            userRole={user.role}
           />
         )}
       </div>

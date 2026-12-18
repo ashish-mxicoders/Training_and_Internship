@@ -86,7 +86,13 @@ async function TicketsDataSection({ searchParams }: TicketsPageProps) {
       departments={departments}
       userRole={meRes.data.user.role}
       earliestDate={ticketsRes.ok ? ticketsRes.data.earliestDate : null}
-      tableSlot={<TicketTable tickets={tickets} pagination={pagination} />}
+      tableSlot={
+        <TicketTable
+          tickets={tickets}
+          pagination={pagination}
+          userRole={meRes.data.user.role}
+        />
+      }
     />
   );
 }

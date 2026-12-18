@@ -310,3 +310,15 @@
   - `Pilot Project - Ticket Management System/backend/src/modules/ai/gemini.client.ts` — Switched `GEMINI_MODEL` to `gemini-2.5-flash-lite` for faster triage (~1–2s) and higher free-tier limits.
   - `Pilot Project - Ticket Management System/backend/src/queues/ticket.worker.ts` — Added `job.updateProgress(...)`, `job.log(...)`, and returned the structured Gemini result so Bull Board displays `returnValue`, `Progress`, and `Logs`.
   - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #35.
+
+### 36. Completed Slice 4 Part 3 (Frontend AI Insights, Customer Simplified UI & Live Auto-Refresh)
+- **User Request:** Requested implementing all Slice 4 Part 3 changes: AI Insights panel (`AIPanel.tsx`), `SentimentBadge` & `EscalatedBadge`, live auto-refresh on `PENDING` AI jobs, draft-reply loading into the comment box, and hiding internal fields (`Priority`, `Assignee`, `AI Insights`) from `USER` across both UI and API.
+- **Files Created/Updated:**
+  - `Pilot Project - Ticket Management System/backend/src/modules/tickets/ticket.service.ts` & `ticket.controller.ts` — Enforced `MEDIUM` initial priority when `USER` creates a ticket.
+  - `Pilot Project - Ticket Management System/frontend/src/actions/ticket.action.ts` — Added `summarizeTicketAction` and `draftReplyAction`.
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/TicketBadges.tsx` — Added `SentimentBadge` and `EscalatedBadge`.
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/AutoRefreshPending.tsx` — Created 2.5s `router.refresh()` poller active only while `aiStatus === "PENDING"`.
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/AIPanel.tsx` — Created staff-only AI Insights card (sentiment, escalation, reasoning, summarize, and draft reply).
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/TicketComments.tsx`, `TicketDetailView.tsx`, `TicketAuditHistory.tsx` — Wired draft-reply prefill, `AI_TRIAGED` label, `AutoRefreshPending`, and role-scoped metadata visibility.
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/CreateTicketModal.tsx`, `AppShell.tsx`, `TicketFilters.tsx`, `TicketTable.tsx`, `TicketBoard.tsx`, `TicketsWorkspace.tsx`, `tickets/page.tsx` — Simplified `USER` views by hiding priority, assignee, and internal AI badges while displaying them for staff.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #36.

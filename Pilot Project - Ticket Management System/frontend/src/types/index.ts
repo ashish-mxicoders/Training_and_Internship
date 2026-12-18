@@ -66,8 +66,8 @@ export type AuditAction =
   | "STATUS_CHANGED"
   | "PRIORITY_CHANGED"
   | "ASSIGNED"
-  | "DEPARTMENT_CHANGED";
-   "AI_TRIAGED"
+  | "DEPARTMENT_CHANGED"
+  | "AI_TRIAGED";
 
 export interface TicketComment {
   id: string;

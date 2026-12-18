@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { format, startOfMonth, startOfWeek, subDays } from "date-fns";
 import { Calendar, Search, X } from "lucide-react";
-import type { Department } from "@/types";
+import type { Department, Role } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -20,9 +20,15 @@ type DatePreset = "ALL" | "TODAY" | "YESTERDAY" | "WEEK" | "MONTH" | "CUSTOM";
 interface TicketFiltersProps {
   departments: Department[];
   earliestDate?: string | null;
+  userRole: Role;
 }
 
-export function TicketFilters({ departments, earliestDate }: TicketFiltersProps) {
+export function TicketFilters({
+  departments,
+  earliestDate,
+  userRole,
+}: TicketFiltersProps) {
+  const isStaff = userRole !== "USER";
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -168,21 +174,23 @@ export function TicketFilters({ departments, earliestDate }: TicketFiltersProps)
         </SelectContent>
       </Select>
 
-      <Select
-        value={priority}
-        onValueChange={(v) => updateParam("priority", v)}
-      >
-        <SelectTrigger className="w-32 data-[size=default]:h-8 text-xs">
-          <SelectValue placeholder="Priority" />
-        </SelectTrigger>
-        <SelectContent position="popper">
-          <SelectItem value="ALL">All Priorities</SelectItem>
-          <SelectItem value="LOW">Low</SelectItem>
-          <SelectItem value="MEDIUM">Medium</SelectItem>
-          <SelectItem value="HIGH">High</SelectItem>
-          <SelectItem value="URGENT">Urgent</SelectItem>
-        </SelectContent>
-      </Select>
+      {isStaff && (
+        <Select
+          value={priority}
+          onValueChange={(v) => updateParam("priority", v)}
+        >
+          <SelectTrigger className="w-32 data-[size=default]:h-8 text-xs">
+            <SelectValue placeholder="Priority" />
+          </SelectTrigger>
+          <SelectContent position="popper">
+            <SelectItem value="ALL">All Priorities</SelectItem>
+            <SelectItem value="LOW">Low</SelectItem>
+            <SelectItem value="MEDIUM">Medium</SelectItem>
+            <SelectItem value="HIGH">High</SelectItem>
+            <SelectItem value="URGENT">Urgent</SelectItem>
+          </SelectContent>
+        </Select>
+      )}
 
       <Select
         value={departmentId}

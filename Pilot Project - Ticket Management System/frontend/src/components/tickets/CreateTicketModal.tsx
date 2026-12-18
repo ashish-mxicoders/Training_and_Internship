@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { createTicketAction } from "@/actions/ticket.action";
-import type { Department, Priority } from "@/types";
+import type { Department, Priority, Role } from "@/types";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -29,13 +29,16 @@ interface CreateTicketModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   departments: Department[];
+  userRole: Role;
 }
 
 export function CreateTicketModal({
   open,
   onOpenChange,
   departments,
+  userRole,
 }: CreateTicketModalProps) {
+  const isStaff = userRole !== "USER";
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [priority, setPriority] = useState<Priority>("MEDIUM");
@@ -62,7 +65,7 @@ export function CreateTicketModal({
     const result = await createTicketAction({
       title,
       description,
-      priority,
+      ...(isStaff && { priority }),
       ...(departmentId !== "NONE" && { departmentId }),
     });
 
@@ -173,28 +176,30 @@ export function CreateTicketModal({
                 </Select>
               </div>
 
-              <div className="space-y-1.5">
-                <Label className="text-xs font-medium">Priority</Label>
-                <Select
-                  value={priority}
-                  onValueChange={(v) => setPriority(v as Priority)}
-                >
-                  <SelectTrigger className="w-full data-[size=default]:h-9 text-sm">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent
-                    position="popper"
-                    side="bottom"
-                    avoidCollisions={false}
-                    className="max-h-56 overflow-y-auto"
+              {isStaff && (
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-medium">Priority</Label>
+                  <Select
+                    value={priority}
+                    onValueChange={(v) => setPriority(v as Priority)}
                   >
-                    <SelectItem value="LOW">Low</SelectItem>
-                    <SelectItem value="MEDIUM">Medium</SelectItem>
-                    <SelectItem value="HIGH">High</SelectItem>
-                    <SelectItem value="URGENT">Urgent</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+                    <SelectTrigger className="w-full data-[size=default]:h-9 text-sm">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent
+                      position="popper"
+                      side="bottom"
+                      avoidCollisions={false}
+                      className="max-h-56 overflow-y-auto"
+                    >
+                      <SelectItem value="LOW">Low</SelectItem>
+                      <SelectItem value="MEDIUM">Medium</SelectItem>
+                      <SelectItem value="HIGH">High</SelectItem>
+                      <SelectItem value="URGENT">Urgent</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
             </div>
           </div>
 

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { format } from "date-fns";
-import type { PaginationMeta, Ticket } from "@/types";
+import type { PaginationMeta, Role, Ticket } from "@/types";
 import {
   Table,
   TableBody,
@@ -10,19 +10,27 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { EmptyTicketsState } from "./EmptyTicketsState";
-import { PriorityBadge, StatusBadge } from "./TicketBadges";
+import {
+  EscalatedBadge,
+  PriorityBadge,
+  SentimentBadge,
+  StatusBadge,
+} from "./TicketBadges";
 import { TicketPagination } from "./TicketPagination";
 
 interface TicketTableProps {
   tickets: Ticket[];
   pagination: PaginationMeta;
+  userRole: Role;
 }
 
-// Pure Server Component: table rows aur badges ka koi JS browser me bundle nahi hoga
-export function TicketTable({ tickets, pagination }: TicketTableProps) {
+// Pure Server Component: Customer (USER) ko Priority, Assignee, aur internal AI badges hide rehte hain
+export function TicketTable({ tickets, pagination, userRole }: TicketTableProps) {
   if (tickets.length === 0) {
     return <EmptyTicketsState />;
   }
+
+  const isStaff = userRole !== "USER";
 
   return (
     <div className="space-y-3">
@@ -37,15 +45,24 @@ export function TicketTable({ tickets, pagination }: TicketTableProps) {
               <TableHead className="w-28 text-xs font-semibold">
                 Status
               </TableHead>
-              <TableHead className="w-24 text-xs font-semibold">
-                Priority
-              </TableHead>
+              {isStaff && (
+                <>
+                  <TableHead className="w-24 text-xs font-semibold">
+                    Priority
+                  </TableHead>
+                  <TableHead className="w-36 text-xs font-semibold">
+                    AI Sentiment
+                  </TableHead>
+                </>
+              )}
               <TableHead className="w-40 text-xs font-semibold">
                 Department
               </TableHead>
-              <TableHead className="w-36 text-xs font-semibold">
-                Assignee
-              </TableHead>
+              {isStaff && (
+                <TableHead className="w-36 text-xs font-semibold">
+                  Assignee
+                </TableHead>
+              )}
               <TableHead className="w-28 text-right text-xs font-semibold">
                 Created
               </TableHead>
@@ -73,15 +90,33 @@ export function TicketTable({ tickets, pagination }: TicketTableProps) {
                 <TableCell>
                   <StatusBadge status={t.status} />
                 </TableCell>
-                <TableCell>
-                  <PriorityBadge priority={t.priority} />
-                </TableCell>
+                {isStaff && (
+                  <>
+                    <TableCell>
+                      <PriorityBadge priority={t.priority} />
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-1.5">
+                        {t.aiSentiment ? (
+                          <SentimentBadge sentiment={t.aiSentiment} />
+                        ) : (
+                          <span className="text-[11px] text-muted-foreground">
+                            {t.aiStatus === "PENDING" ? "Analyzing..." : "—"}
+                          </span>
+                        )}
+                        {t.isEscalated && <EscalatedBadge />}
+                      </div>
+                    </TableCell>
+                  </>
+                )}
                 <TableCell className="text-xs text-muted-foreground">
                   {t.department?.name ?? "Unassigned"}
                 </TableCell>
-                <TableCell className="text-xs text-muted-foreground">
-                  {t.assignee?.name ?? "Unassigned"}
-                </TableCell>
+                {isStaff && (
+                  <TableCell className="text-xs text-muted-foreground">
+                    {t.assignee?.name ?? "Unassigned"}
+                  </TableCell>
+                )}
                 <TableCell className="text-right text-xs text-muted-foreground tabular-nums">
                   {format(new Date(t.createdAt), "dd MMM yyyy")}
                 </TableCell>

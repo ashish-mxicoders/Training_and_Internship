@@ -13,7 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { PriorityBadge } from "./TicketBadges";
+import { EscalatedBadge, PriorityBadge, SentimentBadge } from "./TicketBadges";
 
 const COLUMNS: { status: TicketStatus; label: string }[] = [
   { status: "OPEN", label: "Open" },
@@ -112,7 +112,7 @@ export function TicketBoard({ tickets, userRole }: TicketBoardProps) {
                     >
                       TKT-{t.ticketNumber}
                     </Link>
-                    <PriorityBadge priority={t.priority} />
+                    {canEditStatus && <PriorityBadge priority={t.priority} />}
                   </div>
 
                   <Link
@@ -122,9 +122,18 @@ export function TicketBoard({ tickets, userRole }: TicketBoardProps) {
                     {t.title}
                   </Link>
 
+                  {canEditStatus && (t.aiSentiment || t.isEscalated) && (
+                    <div className="flex flex-wrap items-center gap-1">
+                      {t.aiSentiment && <SentimentBadge sentiment={t.aiSentiment} />}
+                      {t.isEscalated && <EscalatedBadge />}
+                    </div>
+                  )}
+
                   <div className="flex items-center justify-between gap-2 pt-1 border-t border-border/60">
                     <span className="truncate text-[11px] text-muted-foreground">
-                      {t.assignee?.name ?? t.department?.name ?? "Unassigned"}
+                      {canEditStatus
+                        ? (t.assignee?.name ?? t.department?.name ?? "Unassigned")
+                        : (t.department?.name ?? "General")}
                     </span>
 
                     {canEditStatus && (

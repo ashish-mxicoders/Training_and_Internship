@@ -4,7 +4,7 @@ import * as ticketService from "./ticket.service.js";
 
 export async function create(req: Request, res: Response, next: NextFunction) {
   try {
-    const ticket = await ticketService.createTicket(req.user!.userId, req.body);
+    const ticket = await ticketService.createTicket(req.user!, req.body);
     res.status(201).json({ success: true, ticket });
   } catch (err) {
     next(err);

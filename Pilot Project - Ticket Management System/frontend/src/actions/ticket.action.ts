@@ -7,7 +7,7 @@ import type { Priority, Ticket, TicketComment, TicketStatus } from "@/types";
 interface CreateTicketInput {
   title: string;
   description: string;
-  priority: Priority;
+  priority?: Priority;
   departmentId?: string;
 }
 
@@ -73,4 +73,34 @@ export async function addCommentAction(
 
   revalidatePath(`/tickets/${ticketId}`);
   return { success: true as const, comment: data.comment };
+}
+
+export async function summarizeTicketAction(ticketId: string) {
+  const { ok, data } = await serverFetch<{
+    success: boolean;
+    aiSummary?: string;
+    message?: string;
+  }>(`/tickets/${ticketId}/ai/summarize`, { method: "POST" });
+
+  if (!ok || !data.aiSummary) {
+    return { success: false as const, error: data.message ?? "Failed to summarize thread" };
+  }
+
+  revalidatePath(`/tickets/${ticketId}`);
+  return { success: true as const, aiSummary: data.aiSummary };
+}
+
+export async function draftReplyAction(ticketId: string) {
+  const { ok, data } = await serverFetch<{
+    success: boolean;
+    aiSuggestedReply?: string;
+    message?: string;
+  }>(`/tickets/${ticketId}/ai/draft-reply`, { method: "POST" });
+
+  if (!ok || !data.aiSuggestedReply) {
+    return { success: false as const, error: data.message ?? "Failed to draft reply" };
+  }
+
+  revalidatePath(`/tickets/${ticketId}`);
+  return { success: true as const, aiSuggestedReply: data.aiSuggestedReply };
 }

@@ -1,4 +1,4 @@
-import type { Priority, TicketStatus } from "@/types";
+import type { Priority, Sentiment, TicketStatus } from "@/types";
 import { Badge } from "@/components/ui/badge";
 
 const STATUS_STYLES: Record<
@@ -75,6 +75,45 @@ export function PriorityBadge({ priority }: { priority: Priority }) {
       className={`text-[11px] font-medium ${cfg.className}`}
     >
       {cfg.label}
+    </Badge>
+  );
+}
+
+const SENTIMENT_STYLES: Record<Sentiment, { label: string; className: string }> = {
+  POSITIVE: {
+    label: "Positive",
+    className: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20",
+  },
+  NEUTRAL: {
+    label: "Neutral",
+    className: "bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/20",
+  },
+  NEGATIVE: {
+    label: "Negative",
+    className: "bg-orange-500/10 text-orange-600 dark:text-orange-400 border-orange-500/20",
+  },
+  ANGRY: {
+    label: "Angry",
+    className: "bg-destructive/15 text-destructive border-destructive/30 font-semibold",
+  },
+};
+
+export function SentimentBadge({ sentiment }: { sentiment: Sentiment }) {
+  const cfg = SENTIMENT_STYLES[sentiment];
+  return (
+    <Badge variant="outline" className={`text-[11px] font-medium ${cfg.className}`}>
+      {cfg.label}
+    </Badge>
+  );
+}
+
+export function EscalatedBadge() {
+  return (
+    <Badge
+      variant="destructive"
+      className="rounded-[3px] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide"
+    >
+      Escalated
     </Badge>
   );
 }

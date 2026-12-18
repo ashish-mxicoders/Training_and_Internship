@@ -107,18 +107,21 @@ const TICKET_INCLUDE = {
   department: { select: { id: true, name: true } },
 } satisfies Prisma.TicketInclude;
 
-export async function createTicket(userId: string, input: CreateTicketInput) {
+export async function createTicket(user: JwtPayload, input: CreateTicketInput) {
   if (input.departmentId) {
     await assertDepartmentExists(input.departmentId);
   }
+
+  // Security: Customer (USER) khud priority set nahi kar sakta; backend + Gemini AI decide karenge
+  const initialPriority = user.role === "USER" ? "MEDIUM" : (input.priority ?? "MEDIUM");
 
   const ticket = await prisma.$transaction(async (tx) => {
     const created = await tx.ticket.create({
       data: {
         title: input.title,
         description: input.description,
-        priority: input.priority ?? "MEDIUM",
-        creatorId: userId,
+        priority: initialPriority,
+        creatorId: user.userId,
         departmentId: input.departmentId ?? null,
       },
       include: TICKET_INCLUDE,
@@ -130,7 +133,7 @@ export async function createTicket(userId: string, input: CreateTicketInput) {
         oldValue: null,
         newValue: created.status,
         ticketId: created.id,
-        actorId: userId,
+        actorId: user.userId,
       },
     });
 

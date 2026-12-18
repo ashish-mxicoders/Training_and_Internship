@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { format } from "date-fns";
 import { Loader2, Lock, MessageSquare, Send } from "lucide-react";
 import { toast } from "sonner";
@@ -14,17 +14,30 @@ interface TicketCommentsProps {
   ticketId: string;
   comments: TicketComment[];
   userRole: Role;
+  draftText?: string | null;
+  onDraftConsumed?: () => void;
 }
 
 export function TicketComments({
   ticketId,
   comments,
   userRole,
+  draftText,
+  onDraftConsumed,
 }: TicketCommentsProps) {
   const isStaff = userRole !== "USER";
   const [body, setBody] = useState("");
   const [isInternal, setIsInternal] = useState(false);
   const [isSending, setIsSending] = useState(false);
+
+  // Jab AIPanel se "Generate Draft Reply" aaye toh Public Reply box me fill kar do
+  useEffect(() => {
+    if (draftText) {
+      setIsInternal(false);
+      setBody(draftText);
+      onDraftConsumed?.();
+    }
+  }, [draftText, onDraftConsumed]);
 
   async function handleSubmit(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();

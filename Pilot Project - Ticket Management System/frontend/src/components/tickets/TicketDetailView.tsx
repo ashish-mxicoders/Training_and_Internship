@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { format } from "date-fns";
-import { ArrowLeft, Bot, History, MessageSquare } from "lucide-react";
+import { ArrowLeft, History, MessageSquare } from "lucide-react";
 import { toast } from "sonner";
 import { updateTicketAction } from "@/actions/ticket.action";
 import type {
@@ -14,7 +14,6 @@ import type {
   TicketDetail,
   TicketStatus,
 } from "@/types";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -25,7 +24,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { PriorityBadge, StatusBadge } from "./TicketBadges";
+import { AIPanel } from "./AIPanel";
+import { AutoRefreshPending } from "./AutoRefreshPending";
+import { StatusBadge } from "./TicketBadges";
 import { TicketComments } from "./TicketComments";
 
 interface TicketDetailViewProps {
@@ -51,6 +52,7 @@ export function TicketDetailView({
   const isStaff = userRole !== "USER";
   const isLeadOrAdmin = userRole === "SUPERVISOR" || userRole === "ADMIN";
   const [isUpdating, setIsUpdating] = useState(false);
+  const [draftText, setDraftText] = useState<string | null>(null);
   const [activePanel, setActivePanel] = useState<
     "description" | "comments" | "history"
   >("description");
@@ -88,6 +90,7 @@ export function TicketDetailView({
 
   return (
     <div className="space-y-4 pb-16">
+      <AutoRefreshPending hasPending={ticket.aiStatus === "PENDING"} />
       {/* Breadcrumb */}
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         <Link
@@ -164,6 +167,8 @@ export function TicketDetailView({
                   ticketId={ticket.id}
                   comments={ticket.comments}
                   userRole={userRole}
+                  draftText={draftText}
+                  onDraftConsumed={() => setDraftText(null)}
                 />
               </div>
 
@@ -217,75 +222,66 @@ export function TicketDetailView({
                 )}
               </div>
 
-              {/* Priority */}
-              <div className="space-y-1">
-                <Label className="text-[11px] text-muted-foreground">
-                  Priority
-                </Label>
-                {isStaff ? (
-                  <Select
-                    value={ticket.priority}
-                    disabled={isUpdating}
-                    onValueChange={(v) =>
-                      handleFieldUpdate({ priority: v as Priority })
-                    }
-                  >
-                    <SelectTrigger className="w-full data-[size=default]:h-8 text-xs">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent position="popper">
-                      <SelectItem value="LOW">Low</SelectItem>
-                      <SelectItem value="MEDIUM">Medium</SelectItem>
-                      <SelectItem value="HIGH">High</SelectItem>
-                      <SelectItem value="URGENT">Urgent</SelectItem>
-                    </SelectContent>
-                  </Select>
-                ) : (
-                  <div>
-                    <PriorityBadge priority={ticket.priority} />
+              {/* Priority & Assignee: Sirf Support Staff ke liye (Customer ko nahi dikhega) */}
+              {isStaff && (
+                <>
+                  <div className="space-y-1">
+                    <Label className="text-[11px] text-muted-foreground">
+                      Priority
+                    </Label>
+                    <Select
+                      value={ticket.priority}
+                      disabled={isUpdating}
+                      onValueChange={(v) =>
+                        handleFieldUpdate({ priority: v as Priority })
+                      }
+                    >
+                      <SelectTrigger className="w-full data-[size=default]:h-8 text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent position="popper">
+                        <SelectItem value="LOW">Low</SelectItem>
+                        <SelectItem value="MEDIUM">Medium</SelectItem>
+                        <SelectItem value="HIGH">High</SelectItem>
+                        <SelectItem value="URGENT">Urgent</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
-                )}
-              </div>
 
-              {/* Assignee (Supervisor/Admin kisi ko bhi assign kar sakte hain; Agent sirf khud claim/unassign kare) */}
-              <div className="space-y-1">
-                <Label className="text-[11px] text-muted-foreground">
-                  Assignee
-                </Label>
-                {isStaff ? (
-                  <Select
-                    value={ticket.assigneeId ?? "UNASSIGNED"}
-                    disabled={isUpdating}
-                    onValueChange={(v) =>
-                      handleFieldUpdate({
-                        assigneeId: v === "UNASSIGNED" ? null : v,
-                      })
-                    }
-                  >
-                    <SelectTrigger className="w-full data-[size=default]:h-8 text-xs">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent position="popper">
-                      <SelectItem value="UNASSIGNED">Unassigned</SelectItem>
-                      {isLeadOrAdmin ? (
-                        staff.map((s) => (
-                          <SelectItem key={s.id} value={s.id}>
-                            {s.name} ({s.role})
+                  <div className="space-y-1">
+                    <Label className="text-[11px] text-muted-foreground">
+                      Assignee
+                    </Label>
+                    <Select
+                      value={ticket.assigneeId ?? "UNASSIGNED"}
+                      disabled={isUpdating}
+                      onValueChange={(v) =>
+                        handleFieldUpdate({
+                          assigneeId: v === "UNASSIGNED" ? null : v,
+                        })
+                      }
+                    >
+                      <SelectTrigger className="w-full data-[size=default]:h-8 text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent position="popper">
+                        <SelectItem value="UNASSIGNED">Unassigned</SelectItem>
+                        {isLeadOrAdmin ? (
+                          staff.map((s) => (
+                            <SelectItem key={s.id} value={s.id}>
+                              {s.name} ({s.role})
+                            </SelectItem>
+                          ))
+                        ) : (
+                          <SelectItem value={currentUserId}>
+                            Assign to me
                           </SelectItem>
-                        ))
-                      ) : (
-                        <SelectItem value={currentUserId}>
-                          Assign to me
-                        </SelectItem>
-                      )}
-                    </SelectContent>
-                  </Select>
-                ) : (
-                  <p className="font-medium text-foreground">
-                    {ticket.assignee?.name ?? "Unassigned"}
-                  </p>
-                )}
-              </div>
+                        )}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </>
+              )}
 
               {/* Department */}
               <div className="space-y-1">
@@ -328,12 +324,14 @@ export function TicketDetailView({
                     {ticket.creator.name}
                   </span>
                 </div>
-                <div className="flex justify-between gap-2">
-                  <span>Assignee</span>
-                  <span className="font-medium text-foreground truncate">
-                    {ticket.assignee?.name ?? "Unassigned"}
-                  </span>
-                </div>
+                {isStaff && (
+                  <div className="flex justify-between gap-2">
+                    <span>Assignee</span>
+                    <span className="font-medium text-foreground truncate">
+                      {ticket.assignee?.name ?? "Unassigned"}
+                    </span>
+                  </div>
+                )}
                 <div className="flex justify-between gap-2">
                   <span>Created</span>
                   <span className="tabular-nums">
@@ -350,26 +348,16 @@ export function TicketDetailView({
             </CardContent>
           </Card>
 
-          {/* Slice 4 AI Panel Placeholder */}
-          <Card className="border-dashed border-border bg-muted/20">
-            <CardHeader className="pb-2">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5">
-                  <Bot className="h-4 w-4 text-primary" />
-                  <CardTitle className="text-xs font-semibold">
-                    AI Insights
-                  </CardTitle>
-                </div>
-                <Badge variant="secondary" className="text-[10px]">
-                  Slice 4
-                </Badge>
-              </div>
-            </CardHeader>
-            <CardContent className="text-[11px] text-muted-foreground">
-              Automated Gemini sentiment analysis, thread summary, and draft
-              replies will appear here.
-            </CardContent>
-          </Card>
+          {/* AI Insights Panel (Sirf Support Staff ke liye) */}
+          {isStaff && (
+            <AIPanel
+              ticket={ticket}
+              onUseDraftReply={(draft) => {
+                setDraftText(draft);
+                setActivePanel("comments");
+              }}
+            />
+          )}
         </div>
       </div>
     </div>
