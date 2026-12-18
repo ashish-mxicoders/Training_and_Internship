@@ -412,3 +412,11 @@
   - `Pilot Project - Ticket Management System/backend/src/modules/tickets/ticket.schema.ts`, `ticket.service.ts` — Added `assigneeId`, `unassigned`, `isEscalated`, `aiSentiment`, and `departmentId=NONE` query filters.
   - `Pilot Project - Ticket Management System/frontend/src/app/(dashboard)/tickets/page.tsx`, `types/index.ts`, `components/analytics/AnalyticsDashboard.tsx` — Wired all drill-down query params and click handlers across KPI cards, Daily Trend AreaChart, Sentiment PieChart, Status/Department BarCharts, and Agent Workload rows.
   - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #46.
+
+### 47. Manual Close Webhook, AI Auto-Assign & 48-Hour Auto-Close Worker
+- **User Request:** Requested firing webhook notifications on manual ticket close (`ticket.closed`) and implementing AI department-based least-busy agent auto-assignment + 48-hour stale `RESOLVED` ticket auto-close in the BullMQ worker.
+- **Files Updated:**
+  - `Pilot Project - Ticket Management System/backend/src/utils/webhook.ts` — Added `"ticket.closed"` to `WebhookEvent`.
+  - `Pilot Project - Ticket Management System/backend/src/modules/tickets/ticket.service.ts` — Emitted `ticket.closed` on manual `closeTicket` and `updateTicket` (`CLOSED` transition).
+  - `Pilot Project - Ticket Management System/backend/src/queues/ticket.worker.ts` — Added least-busy active `AGENT` auto-assignment in the matched department during AI triage, plus hourly `autoCloseStaleResolvedTickets()` for `RESOLVED` tickets with no comments for 48 hours (`ticket.auto_closed`).
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #47.

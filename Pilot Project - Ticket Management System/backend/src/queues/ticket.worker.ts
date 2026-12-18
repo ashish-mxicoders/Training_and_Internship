@@ -4,6 +4,7 @@ import { logger } from "../config/logger.js";
 import { prisma } from "../config/prisma.js";
 import { redisConnection } from "../config/redis.js";
 import { triageTicketWithAI } from "../modules/ai/ai.service.js";
+import { emitWebhookEvent } from "../utils/webhook.js";
 import { enqueuePendingTickets } from "./ticket.queue.js";
 
 interface TriageJobData {
@@ -60,7 +61,39 @@ export function startTicketWorker() {
             )
           : undefined;
 
-      // AI auto-triage sirf priority/sentiment/department suggest karta hai;
+      // Step 4: Matched department ke least-busy active AGENT ko auto-assign karo
+      const targetDepartmentId = matchedDept?.id ?? ticket.departmentId;
+      let autoAssigneeId: string | undefined;
+
+      if (!ticket.assigneeId && targetDepartmentId) {
+        const deptAgents = await prisma.user.findMany({
+          where: {
+            isActive: true,
+            role: "AGENT",
+            departmentId: targetDepartmentId,
+          },
+          select: {
+            id: true,
+            _count: {
+              select: {
+                assignedTickets: {
+                  where: {
+                    deletedAt: null,
+                    status: { in: ["OPEN", "IN_PROGRESS", "WAITING_ON_CUSTOMER"] },
+                  },
+                },
+              },
+            },
+          },
+        });
+
+        deptAgents.sort(
+          (a, b) => a._count.assignedTickets - b._count.assignedTickets
+        );
+        autoAssigneeId = deptAgents[0]?.id;
+      }
+
+      // AI auto-triage priority/sentiment/department/assignee set karta hai;
       // Escalation ab human decision hai (AGENT -> SUPERVISOR -> ADMIN)
       await prisma.$transaction(async (tx) => {
         await tx.ticket.update({
@@ -71,6 +104,7 @@ export function startTicketWorker() {
             aiReasoning: result.reasoning,
             priority: result.priority,
             ...(matchedDept ? { departmentId: matchedDept.id } : {}),
+            ...(autoAssigneeId ? { assigneeId: autoAssigneeId } : {}),
           },
         });
 
@@ -87,7 +121,12 @@ export function startTicketWorker() {
 
       await job.updateProgress(100);
       logger.info(
-        { ticketId, sentiment: result.sentiment, priority: result.priority },
+        {
+          ticketId,
+          sentiment: result.sentiment,
+          priority: result.priority,
+          autoAssigneeId: autoAssigneeId ?? null,
+        },
         "✅ AI triage completed"
       );
 
@@ -96,6 +135,7 @@ export function startTicketWorker() {
         sentiment: result.sentiment,
         priority: result.priority,
         department: matchedDept?.name ?? ticket.departmentId ?? null,
+        assigneeId: autoAssigneeId ?? ticket.assigneeId ?? null,
         reasoning: result.reasoning,
       };
     },
@@ -117,5 +157,60 @@ export function startTicketWorker() {
 
   logger.info("👷 BullMQ ticket-triage worker started");
   void enqueuePendingTickets();
+  void autoCloseStaleResolvedTickets();
+  setInterval(() => {
+    void autoCloseStaleResolvedTickets();
+  }, 60 * 60 * 1000);
   return worker;
+}
+
+// Step 5: 48 hours se zyada RESOLVED tickets par koi comment na aaye toh auto-close karo
+async function autoCloseStaleResolvedTickets() {
+  try {
+    const twoDaysAgo = new Date(Date.now() - 48 * 60 * 60 * 1000);
+    const staleTickets = await prisma.ticket.findMany({
+      where: {
+        deletedAt: null,
+        status: "RESOLVED",
+        updatedAt: { lt: twoDaysAgo },
+        comments: { none: { createdAt: { gte: twoDaysAgo } } },
+      },
+      include: { creator: { select: { email: true, name: true } } },
+    });
+
+    for (const t of staleTickets) {
+      await prisma.$transaction([
+        prisma.ticket.update({
+          where: { id: t.id },
+          data: { status: "CLOSED" },
+        }),
+        prisma.auditLog.create({
+          data: {
+            action: "STATUS_CHANGED",
+            oldValue: "RESOLVED",
+            newValue: "CLOSED",
+            ticketId: t.id,
+            actorId: t.creatorId,
+          },
+        }),
+      ]);
+
+      void emitWebhookEvent("ticket.auto_closed", {
+        ticketId: t.id,
+        ticketNumber: t.ticketNumber,
+        title: t.title,
+        userEmail: t.creator.email,
+        userName: t.creator.name,
+      });
+    }
+
+    if (staleTickets.length > 0) {
+      logger.info(
+        { count: staleTickets.length },
+        "🔒 Auto-closed stale RESOLVED tickets (48h+ inactivity)"
+      );
+    }
+  } catch (err) {
+    logger.error({ err }, "Failed to run 48h auto-close job");
+  }
 }

@@ -303,16 +303,18 @@ export function TicketDetailView({
                 <MessageSquare className="h-3.5 w-3.5" />
                 Comments ({ticket.comments.length})
               </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={activePanel === "history" ? "gold" : "outline"}
-                onClick={() => togglePanel("history")}
-                className="h-8 gap-1.5 text-xs font-medium"
-              >
-                <History className="h-3.5 w-3.5" />
-                Audit Log ({ticket.auditLogs.length})
-              </Button>
+              {isStaff && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={activePanel === "history" ? "gold" : "outline"}
+                  onClick={() => togglePanel("history")}
+                  className="h-8 gap-1.5 text-xs font-medium"
+                >
+                  <History className="h-3.5 w-3.5" />
+                  Audit Log ({ticket.auditLogs.length})
+                </Button>
+              )}
             </div>
           </div>
 
@@ -395,10 +397,12 @@ export function TicketDetailView({
                 />
               </div>
 
-              {/* Panel 3: Audit Log (Server-rendered slot) */}
-              <div className="w-full shrink-0 max-h-[160vh] overflow-y-auto pb-4">
-                {historySlot}
-              </div>
+              {/* Panel 3: Audit Log (Staff only) */}
+              {isStaff && (
+                <div className="w-full shrink-0 max-h-[160vh] overflow-y-auto pb-4">
+                  {historySlot}
+                </div>
+              )}
             </div>
           </div>
         </div>

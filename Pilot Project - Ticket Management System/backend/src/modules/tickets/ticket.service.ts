@@ -4,6 +4,7 @@ import type { JwtPayload } from "../../middlewares/auth.middleware.js";
 import { AppError } from "../../utils/AppError.js";
 import type { CreateTicketInput, ListTicketsQuery, UpdateTicketInput } from "./ticket.schema.js";
 import { enqueueTicketTriage } from "../../queues/ticket.queue.js";
+import { emitWebhookEvent } from "../../utils/webhook.js";
 
 // Helper 1: Check karo ki department DB me sach me exist karta hai (P2003 500 crash se bachne ke liye)
 async function assertDepartmentExists(departmentId:string){
@@ -153,6 +154,13 @@ export async function createTicket(user: JwtPayload, input: CreateTicketInput) {
 
   // Non-blocking background AI triage job push karo (user ko wait nahi karna padega!)
   await enqueueTicketTriage(ticket.id);
+  void emitWebhookEvent("ticket.created", {
+  ticketId: ticket.id,
+  ticketNumber: ticket.ticketNumber,
+  title: ticket.title,
+  userEmail: ticket.creator.email,
+  userName: ticket.creator.name,
+});
   return ticket;
 }
 
@@ -260,7 +268,7 @@ export async function getTicketById(ticketId: string, user: JwtPayload) {
     throw new AppError(404, "Ticket not found.");
   }
 
-  return ticket;
+  return user.role === "USER" ? { ...ticket, auditLogs: [] } : ticket;
 }
 
 export async function updateTicket(ticketId: string, user: JwtPayload, input: UpdateTicketInput) {
@@ -331,8 +339,8 @@ if (input.departmentId !== undefined && input.departmentId !== existing.departme
   if (input.departmentId !== undefined) data.departmentId = input.departmentId;
 
   // Step 5: Transaction: Ticket update aur AuditLog dono ek saath pass honge ya dono rollback honge!
-  return prisma.$transaction(async (tx) => {
-    const updated = await tx.ticket.update({
+  const updated = await prisma.$transaction(async (tx) => {
+    const ticket = await tx.ticket.update({
       where: { id: ticketId },
       data,
       include: TICKET_INCLUDE,
@@ -342,8 +350,32 @@ if (input.departmentId !== undefined && input.departmentId !== existing.departme
       await tx.auditLog.createMany({ data: auditEntries });
     }
 
-    return updated;
+    return ticket;
   });
+
+  if (input.status === "RESOLVED" && existing.status !== "RESOLVED") {
+    void emitWebhookEvent("ticket.resolved", {
+      ticketId: updated.id,
+      ticketNumber: updated.ticketNumber,
+      title: updated.title,
+      userEmail: updated.creator.email,
+      userName: updated.creator.name,
+    });
+  }
+
+  if (input.status === "CLOSED") {
+    void emitWebhookEvent("ticket.closed", {
+      ticketId: updated.id,
+      ticketNumber: updated.ticketNumber,
+      title: updated.title,
+      userEmail: updated.creator.email,
+      userName: updated.creator.name,
+      closedByRole: user.role,
+    });
+  }
+
+  return updated;
+  
 }
 
 // Role-based manual escalation: AGENT -> SUPERVISOR -> ADMIN
@@ -372,8 +404,8 @@ export async function escalateTicket(ticketId: string, user: JwtPayload) {
     throw new AppError(403, "Forbidden: Only agents or supervisors can escalate tickets.");
   }
 
-  return prisma.$transaction(async (tx) => {
-    const updated = await tx.ticket.update({
+  const updated = await prisma.$transaction(async (tx) => {
+    const ticket = await tx.ticket.update({
       where: { id: ticketId },
       data: {
         isEscalated: true,
@@ -392,8 +424,25 @@ export async function escalateTicket(ticketId: string, user: JwtPayload) {
       },
     });
 
-    return updated;
+    return ticket;
   });
+
+  const recipients = await prisma.user.findMany({
+    where: { isActive: true, role: targetRole },
+    select: { email: true, name: true },
+  });
+
+  void emitWebhookEvent("ticket.escalated", {
+    ticketId: updated.id,
+    ticketNumber: updated.ticketNumber,
+    title: updated.title,
+    escalatedToRole: targetRole,
+    notifyEmails: recipients.map((r) => r.email).join(", "),
+    userEmail: updated.creator.email,
+    userName: updated.creator.name,
+  });
+
+  return updated;
 }
 
 // Role-scoped soft delete:
@@ -452,8 +501,8 @@ export async function closeTicket(ticketId: string, user: JwtPayload) {
     throw new AppError(400, "Ticket is already closed.");
   }
 
-  return prisma.$transaction(async (tx) => {
-    const updated = await tx.ticket.update({
+  const updated = await prisma.$transaction(async (tx) => {
+    const ticket = await tx.ticket.update({
       where: { id: ticketId },
       data: { status: "CLOSED" },
       include: TICKET_INCLUDE,
@@ -469,6 +518,17 @@ export async function closeTicket(ticketId: string, user: JwtPayload) {
       },
     });
 
-    return updated;
+    return ticket;
   });
+
+  void emitWebhookEvent("ticket.closed", {
+    ticketId: updated.id,
+    ticketNumber: updated.ticketNumber,
+    title: updated.title,
+    userEmail: updated.creator.email,
+    userName: updated.creator.name,
+    closedByRole: user.role,
+  });
+
+  return updated;
 }
