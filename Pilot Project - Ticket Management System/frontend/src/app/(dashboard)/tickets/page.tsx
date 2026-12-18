@@ -26,6 +26,10 @@ interface TicketsPageProps {
     status?: string;
     priority?: string;
     departmentId?: string;
+    assigneeId?: string;
+    unassigned?: string;
+    isEscalated?: string;
+    aiSentiment?: string;
     search?: string;
     from?: string;
     to?: string;
@@ -58,6 +62,10 @@ async function TicketsDataSection({ searchParams }: TicketsPageProps) {
   if (sp.status) query.set("status", sp.status);
   if (sp.priority) query.set("priority", sp.priority);
   if (sp.departmentId) query.set("departmentId", sp.departmentId);
+  if (sp.assigneeId) query.set("assigneeId", sp.assigneeId);
+  if (sp.unassigned) query.set("unassigned", sp.unassigned);
+  if (sp.isEscalated) query.set("isEscalated", sp.isEscalated);
+  if (sp.aiSentiment) query.set("aiSentiment", sp.aiSentiment);
   if (sp.search) query.set("search", sp.search);
   if (sp.from) query.set("from", sp.from);
   if (sp.to) query.set("to", sp.to);

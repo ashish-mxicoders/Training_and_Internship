@@ -180,7 +180,13 @@ export async function listTickets(user: JwtPayload, query: ListTicketsQuery) {
 
   if (query.status) where.status = query.status;
   if (query.priority) where.priority = query.priority;
-  if (query.departmentId) where.departmentId = query.departmentId;
+  if (query.departmentId) {
+    where.departmentId = query.departmentId === "NONE" ? null : query.departmentId;
+  }
+  if (query.assigneeId) where.assigneeId = query.assigneeId;
+  if (query.unassigned === "true") where.assigneeId = null;
+  if (query.isEscalated === "true") where.isEscalated = true;
+  if (query.aiSentiment) where.aiSentiment = query.aiSentiment;
   if (query.from || query.to) {
     where.createdAt = {
       ...(query.from && { gte: new Date(`${query.from}T00:00:00.000Z`) }),

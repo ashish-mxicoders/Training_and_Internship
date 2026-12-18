@@ -12,6 +12,9 @@ import authRoutes from "./modules/auth/auth.routes.js"
 import departmentRoutes from "./modules/departments/department.routes.js";
 import ticketRoutes from "./modules/tickets/ticket.routes.js";
 import userRoutes from "./modules/users/user.routes.js"
+import analyticsRoutes from "./modules/analytics/analytics.routes.js";
+
+
 const app = express();
 
 app.use(helmet());
@@ -38,6 +41,7 @@ app.use("/api/auth",authRoutes)
 app.use("/api/departments", departmentRoutes);
 app.use("/api/tickets", ticketRoutes);
 app.use("/api/users", userRoutes);
+app.use("/api/analytics", analyticsRoutes);
 
 // BullMQ Live Queue Dashboard (Sirf AGENT / SUPERVISOR / ADMIN ke liye)
 // Bull Board ke inline UI scripts ke liye sirf is route par CSP relax kiya hai

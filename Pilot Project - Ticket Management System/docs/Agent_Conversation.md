@@ -396,3 +396,19 @@
   - `Pilot Project - Ticket Management System/frontend/src/components/tickets/AIPanel.tsx`, `TicketTable.tsx` — Added `"Retry AI Triage"` button for staff when `aiStatus !== "COMPLETED"` and clear `Failed`/`Skipped` labels in table.
   - `Pilot Project - Ticket Management System/frontend/src/components/tickets/AutoRefreshPending.tsx` — Added `MAX_POLL_ATTEMPTS = 15` cap and tab visibility check to prevent infinite refresh loops.
   - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #44.
+
+### 45. Slice 5 Part 2: Frontend Analytics Dashboard
+- **User Request:** Requested implementing Slice 5 Part 2 (Analytics Dashboard UI with Recharts).
+- **Files Created/Updated:**
+  - `Pilot Project - Ticket Management System/frontend/src/types/index.ts` — Added `AnalyticsRange` and `AnalyticsOverview` types.
+  - `Pilot Project - Ticket Management System/frontend/src/components/analytics/AnalyticsDashboard.tsx` — Built KPI cards, date range selector (`7d`, `30d`, `all`), Daily Ticket Trend `AreaChart`, AI Sentiment `PieChart`, Status & Department `BarChart`s, and Agent Workload table.
+  - `Pilot Project - Ticket Management System/frontend/src/app/(dashboard)/analytics/page.tsx` — Wired Server Component to fetch `/analytics/overview?range=...` for `SUPERVISOR` and `ADMIN`.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #45.
+
+### 46. Analytics Unassigned KPI & Clickable Drill-Down Filters
+- **User Request:** Requested replacing the `AI Triaged` KPI card with `Unassigned` count and making every KPI card, chart bar/slice/date point, and agent row on `/analytics` clickable to navigate to `/tickets` with matching filters.
+- **Files Updated:**
+  - `Pilot Project - Ticket Management System/backend/src/modules/analytics/analytics.service.ts` — Replaced `aiTriaged` with `unassigned` (`assigneeId: null`) and included `departmentId` in `byDepartment`.
+  - `Pilot Project - Ticket Management System/backend/src/modules/tickets/ticket.schema.ts`, `ticket.service.ts` — Added `assigneeId`, `unassigned`, `isEscalated`, `aiSentiment`, and `departmentId=NONE` query filters.
+  - `Pilot Project - Ticket Management System/frontend/src/app/(dashboard)/tickets/page.tsx`, `types/index.ts`, `components/analytics/AnalyticsDashboard.tsx` — Wired all drill-down query params and click handlers across KPI cards, Daily Trend AreaChart, Sentiment PieChart, Status/Department BarCharts, and Agent Workload rows.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #46.

@@ -112,3 +112,30 @@ export interface StaffMember {
 
 export type Sentiment = "POSITIVE" | "NEUTRAL" | "NEGATIVE" | "ANGRY";
 export type AiStatus = "PENDING" | "COMPLETED" | "FAILED" | "SKIPPED";
+
+export type AnalyticsRange = "7d" | "30d" | "all";
+
+export interface AnalyticsOverview {
+  range: AnalyticsRange;
+  kpis: {
+    total: number;
+    active: number;
+    resolved: number;
+    escalated: number;
+    unassigned: number;
+  };
+  byStatus: { status: TicketStatus; count: number }[];
+  byPriority: { priority: Priority; count: number }[];
+  bySentiment: { sentiment: Sentiment; count: number }[];
+  byDepartment: { departmentId: string | null; department: string; count: number }[];
+  dailyTrend: { date: string; created: number; resolved: number }[];
+  agentWorkload: {
+    id: string;
+    name: string;
+    role: Role;
+    department: string;
+    assigned: number;
+    active: number;
+    completed: number;
+  }[];
+}
