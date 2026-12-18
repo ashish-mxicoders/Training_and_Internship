@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { format } from "date-fns";
-import { Loader2, Lock, MessageSquare, Send } from "lucide-react";
+import { Loader2, Lock, MessageSquare, Send, Sparkles } from "lucide-react";
 import { toast } from "sonner";
-import { addCommentAction } from "@/actions/ticket.action";
+import { addCommentAction, draftReplyAction } from "@/actions/ticket.action";
 import type { Role, TicketComment } from "@/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,17 +14,47 @@ interface TicketCommentsProps {
   ticketId: string;
   comments: TicketComment[];
   userRole: Role;
+  isClosed?: boolean;
+  draftText?: string | null;
+  onDraftConsumed?: () => void;
 }
 
 export function TicketComments({
   ticketId,
   comments,
   userRole,
+  isClosed = false,
+  draftText,
+  onDraftConsumed,
 }: TicketCommentsProps) {
   const isStaff = userRole !== "USER";
   const [body, setBody] = useState("");
   const [isInternal, setIsInternal] = useState(false);
   const [isSending, setIsSending] = useState(false);
+  const [isDrafting, setIsDrafting] = useState(false);
+
+  async function handleDraftReply() {
+    setIsDrafting(true);
+    const res = await draftReplyAction(ticketId);
+    setIsDrafting(false);
+
+    if (!res.success) {
+      toast.error(res.error);
+      return;
+    }
+    setIsInternal(false);
+    setBody(res.aiSuggestedReply);
+    toast.success("AI reply drafted");
+  }
+
+  // Jab AIPanel se "Generate Draft Reply" aaye toh Public Reply box me fill kar do
+  useEffect(() => {
+    if (draftText) {
+      setIsInternal(false);
+      setBody(draftText);
+      onDraftConsumed?.();
+    }
+  }, [draftText, onDraftConsumed]);
 
   async function handleSubmit(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -105,11 +135,17 @@ export function TicketComments({
         </div>
       )}
 
-      {/* Reply Composer */}
-      <form
-        onSubmit={handleSubmit}
-        className="rounded border border-border bg-card p-3 space-y-2.5"
-      >
+      {/* Reply Composer (locked when ticket is CLOSED) */}
+      {isClosed ? (
+        <div className="flex items-center gap-2 rounded border border-border bg-muted/40 px-3.5 py-3 text-xs text-muted-foreground">
+          <Lock className="h-3.5 w-3.5 shrink-0" />
+          <span>This ticket is closed. Replies are disabled.</span>
+        </div>
+      ) : (
+        <form
+          onSubmit={handleSubmit}
+          className="rounded border border-border bg-card p-3 space-y-2.5"
+        >
         {isStaff && (
           <div className="flex items-center gap-1.5 border-b border-border pb-2">
             <Button
@@ -149,7 +185,32 @@ export function TicketComments({
           className="text-xs resize-none min-h-20 max-h-44 overflow-y-auto"
         />
 
-        <div className="flex justify-end">
+        <div className="flex items-center justify-between gap-2">
+          {isStaff ? (
+            <div className="group/draft relative">
+              <Button
+                type="button"
+                size="icon"
+                variant="gold"
+                onClick={handleDraftReply}
+                disabled={isDrafting || isSending}
+                aria-label="Generate AI Reply"
+                className="h-8 w-8 rounded-[3px]"
+              >
+                {isDrafting ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Sparkles className="h-3.5 w-3.5" />
+                )}
+              </Button>
+              <span className="pointer-events-none absolute bottom-full left-0 mb-1.5 hidden whitespace-nowrap rounded-[3px] border border-border bg-popover px-2 py-0.5 text-[10px] font-medium text-popover-foreground shadow-md group-hover/draft:block">
+                Generate AI Reply
+              </span>
+            </div>
+          ) : (
+            <span />
+          )}
+
           <Button
             type="submit"
             size="sm"
@@ -165,6 +226,7 @@ export function TicketComments({
           </Button>
         </div>
       </form>
+      )}
     </div>
   );
 }

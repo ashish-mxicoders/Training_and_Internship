@@ -26,6 +26,10 @@ export const listTicketsQuerySchema = z.object({
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid to date (YYYY-MM-DD)").optional(),
 });
 
+export const ticketIdParamSchema = z.object({
+  id: z.string().uuid("Invalid ticket ID"),
+});
+
 export type CreateTicketInput = z.infer<typeof createTicketSchema>;
 export type UpdateTicketInput = z.infer<typeof updateTicketSchema>;
 export type ListTicketsQuery = z.infer<typeof listTicketsQuerySchema>;

@@ -3,6 +3,7 @@ import type { Prisma } from "../../generated/prisma/client.js";
 import type { JwtPayload } from "../../middlewares/auth.middleware.js";
 import { AppError } from "../../utils/AppError.js";
 import type { CreateTicketInput, ListTicketsQuery, UpdateTicketInput } from "./ticket.schema.js";
+import { enqueueTicketTriage } from "../../queues/ticket.queue.js";
 
 // Helper 1: Check karo ki department DB me sach me exist karta hai (P2003 500 crash se bachne ke liye)
 async function assertDepartmentExists(departmentId:string){
@@ -86,12 +87,23 @@ async function assertTicketUpdateAllowed(
 export async function assertTicketReadAccess(ticketId: string, user: JwtPayload) {
   const ticket = await prisma.ticket.findUnique({
     where: { id: ticketId },
-    select: { id: true, creatorId: true, assigneeId: true, departmentId: true },
+    select: {
+      id: true,
+      status: true,
+      creatorId: true,
+      assigneeId: true,
+      departmentId: true,
+      deletedAt: true,
+      userDeletedAt: true,
+    },
   });
-  if (!ticket) throw new AppError(404, "Ticket not found.");
+  if (!ticket || ticket.deletedAt) throw new AppError(404, "Ticket not found.");
 
-  if (user.role === "USER" && ticket.creatorId !== user.userId) {
-    throw new AppError(403, "Forbidden: You can only access your own tickets.");
+  if (user.role === "USER") {
+    if (ticket.userDeletedAt) throw new AppError(404, "Ticket not found.");
+    if (ticket.creatorId !== user.userId) {
+      throw new AppError(403, "Forbidden: You can only access your own tickets.");
+    }
   }
   if (user.role === "AGENT") {
     await assertAgentTicketAccess(ticket, user.userId);
@@ -106,18 +118,21 @@ const TICKET_INCLUDE = {
   department: { select: { id: true, name: true } },
 } satisfies Prisma.TicketInclude;
 
-export async function createTicket(userId: string, input: CreateTicketInput) {
+export async function createTicket(user: JwtPayload, input: CreateTicketInput) {
   if (input.departmentId) {
     await assertDepartmentExists(input.departmentId);
   }
 
-  return prisma.$transaction(async (tx) => {
-    const ticket = await tx.ticket.create({
+  // Security: Customer (USER) khud priority set nahi kar sakta; backend + Gemini AI decide karenge
+  const initialPriority = user.role === "USER" ? "MEDIUM" : (input.priority ?? "MEDIUM");
+
+  const ticket = await prisma.$transaction(async (tx) => {
+    const created = await tx.ticket.create({
       data: {
         title: input.title,
         description: input.description,
-        priority: input.priority ?? "MEDIUM",
-        creatorId: userId,
+        priority: initialPriority,
+        creatorId: user.userId,
         departmentId: input.departmentId ?? null,
       },
       include: TICKET_INCLUDE,
@@ -127,22 +142,27 @@ export async function createTicket(userId: string, input: CreateTicketInput) {
       data: {
         action: "TICKET_CREATED",
         oldValue: null,
-        newValue: ticket.status,
-        ticketId: ticket.id,
-        actorId: userId,
+        newValue: created.status,
+        ticketId: created.id,
+        actorId: user.userId,
       },
     });
 
-    return ticket;
+    return created;
   });
+
+  // Non-blocking background AI triage job push karo (user ko wait nahi karna padega!)
+  await enqueueTicketTriage(ticket.id);
+  return ticket;
 }
 
 export async function listTickets(user: JwtPayload, query: ListTicketsQuery) {
-  const roleWhere: Prisma.TicketWhereInput = {};
+  const roleWhere: Prisma.TicketWhereInput = { deletedAt: null };
 
   // Role-Scoping: kaun kya dekh sakta hai
   if (user.role === "USER") {
     roleWhere.creatorId = user.userId; // Customer sirf apne banaye hue tickets dekhega
+    roleWhere.userDeletedAt = null;
   } else if (user.role === "AGENT") {
     const agent = await prisma.user.findUnique({
       where: { id: user.userId },
@@ -238,10 +258,13 @@ export async function getTicketById(ticketId: string, user: JwtPayload) {
 }
 
 export async function updateTicket(ticketId: string, user: JwtPayload, input: UpdateTicketInput) {
-  // Step 1: Check karo ticket DB me exist karta hai
+  // Step 1: Check karo ticket DB me exist karta hai aur closed/deleted nahi hai
   const existing = await prisma.ticket.findUnique({ where: { id: ticketId } });
-  if (!existing) {
+  if (!existing || existing.deletedAt) {
     throw new AppError(404, "Ticket not found.");
+  }
+  if (existing.status === "CLOSED") {
+    throw new AppError(400, "Closed tickets are locked and cannot be updated.");
   }
 
   // Step 2: Role & ownership authorization check
@@ -312,6 +335,133 @@ if (input.departmentId !== undefined && input.departmentId !== existing.departme
     if (auditEntries.length > 0) {
       await tx.auditLog.createMany({ data: auditEntries });
     }
+
+    return updated;
+  });
+}
+
+// Role-based manual escalation: AGENT -> SUPERVISOR -> ADMIN
+export async function escalateTicket(ticketId: string, user: JwtPayload) {
+  const existing = await prisma.ticket.findUnique({ where: { id: ticketId } });
+  if (!existing || existing.deletedAt) {
+    throw new AppError(404, "Ticket not found.");
+  }
+  if (existing.status === "CLOSED") {
+    throw new AppError(400, "Closed tickets cannot be escalated.");
+  }
+
+  let targetRole: "SUPERVISOR" | "ADMIN";
+  if (user.role === "AGENT") {
+    await assertAgentTicketAccess(existing, user.userId);
+    if (existing.escalatedToRole) {
+      throw new AppError(400, `Ticket is already escalated to ${existing.escalatedToRole}.`);
+    }
+    targetRole = "SUPERVISOR";
+  } else if (user.role === "SUPERVISOR") {
+    if (existing.escalatedToRole === "ADMIN") {
+      throw new AppError(400, "Ticket is already escalated to ADMIN.");
+    }
+    targetRole = "ADMIN";
+  } else {
+    throw new AppError(403, "Forbidden: Only agents or supervisors can escalate tickets.");
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const updated = await tx.ticket.update({
+      where: { id: ticketId },
+      data: {
+        isEscalated: true,
+        escalatedToRole: targetRole,
+      },
+      include: TICKET_INCLUDE,
+    });
+
+    await tx.auditLog.create({
+      data: {
+        action: "ESCALATED",
+        oldValue: existing.escalatedToRole ?? "NONE",
+        newValue: targetRole,
+        ticketId,
+        actorId: user.userId,
+      },
+    });
+
+    return updated;
+  });
+}
+
+// Role-scoped soft delete:
+// - USER: sirf apna ticket apni dashboard se hide kar sakta hai (userDeletedAt); staff ko dikhta rahega
+// - AGENT / SUPERVISOR / ADMIN: globally delete karta hai (deletedAt), sabke dashboard se hat jayega
+export async function deleteTicket(ticketId: string, user: JwtPayload) {
+  const existing = await prisma.ticket.findUnique({ where: { id: ticketId } });
+  if (!existing || existing.deletedAt) {
+    throw new AppError(404, "Ticket not found.");
+  }
+
+  if (user.role === "USER") {
+    if (existing.creatorId !== user.userId) {
+      throw new AppError(403, "Forbidden: You can only delete your own tickets.");
+    }
+    if (existing.userDeletedAt) {
+      throw new AppError(404, "Ticket not found.");
+    }
+    await prisma.ticket.update({
+      where: { id: ticketId },
+      data: { userDeletedAt: new Date() },
+    });
+    return { scope: "USER" as const };
+  }
+
+  if (user.role === "AGENT") {
+    await assertAgentTicketAccess(existing, user.userId);
+  }
+
+  await prisma.ticket.update({
+    where: { id: ticketId },
+    data: { deletedAt: new Date() },
+  });
+  return { scope: "GLOBAL" as const };
+}
+
+// Close ticket: USER (apna ticket) aur Staff (AGENT/SUPERVISOR/ADMIN) dono close kar sakte hain
+export async function closeTicket(ticketId: string, user: JwtPayload) {
+  const existing = await prisma.ticket.findUnique({ where: { id: ticketId } });
+  if (!existing || existing.deletedAt) {
+    throw new AppError(404, "Ticket not found.");
+  }
+
+  if (user.role === "USER") {
+    if (existing.creatorId !== user.userId) {
+      throw new AppError(403, "Forbidden: You can only close your own tickets.");
+    }
+    if (existing.userDeletedAt) {
+      throw new AppError(404, "Ticket not found.");
+    }
+  } else if (user.role === "AGENT") {
+    await assertAgentTicketAccess(existing, user.userId);
+  }
+
+  if (existing.status === "CLOSED") {
+    throw new AppError(400, "Ticket is already closed.");
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const updated = await tx.ticket.update({
+      where: { id: ticketId },
+      data: { status: "CLOSED" },
+      include: TICKET_INCLUDE,
+    });
+
+    await tx.auditLog.create({
+      data: {
+        action: "STATUS_CHANGED",
+        oldValue: existing.status,
+        newValue: "CLOSED",
+        ticketId,
+        actorId: user.userId,
+      },
+    });
 
     return updated;
   });

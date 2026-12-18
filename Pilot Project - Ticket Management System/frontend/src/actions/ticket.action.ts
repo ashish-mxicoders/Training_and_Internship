@@ -7,7 +7,7 @@ import type { Priority, Ticket, TicketComment, TicketStatus } from "@/types";
 interface CreateTicketInput {
   title: string;
   description: string;
-  priority: Priority;
+  priority?: Priority;
   departmentId?: string;
 }
 
@@ -73,4 +73,97 @@ export async function addCommentAction(
 
   revalidatePath(`/tickets/${ticketId}`);
   return { success: true as const, comment: data.comment };
+}
+
+export async function summarizeTicketAction(ticketId: string) {
+  const { ok, data } = await serverFetch<{
+    success: boolean;
+    aiSummary?: string;
+    message?: string;
+  }>(`/tickets/${ticketId}/ai/summarize`, { method: "POST" });
+
+  if (!ok || !data.aiSummary) {
+    return { success: false as const, error: data.message ?? "Failed to summarize thread" };
+  }
+
+  revalidatePath(`/tickets/${ticketId}`);
+  return { success: true as const, aiSummary: data.aiSummary };
+}
+
+export async function draftReplyAction(ticketId: string) {
+  const { ok, data } = await serverFetch<{
+    success: boolean;
+    aiSuggestedReply?: string;
+    message?: string;
+  }>(`/tickets/${ticketId}/ai/draft-reply`, { method: "POST" });
+
+  if (!ok || !data.aiSuggestedReply) {
+    return { success: false as const, error: data.message ?? "Failed to draft reply" };
+  }
+
+  revalidatePath(`/tickets/${ticketId}`);
+  return { success: true as const, aiSuggestedReply: data.aiSuggestedReply };
+}
+
+export async function escalateTicketAction(ticketId: string) {
+  const { ok, data } = await serverFetch<{
+    success: boolean;
+    ticket?: Ticket;
+    message?: string;
+  }>(`/tickets/${ticketId}/escalate`, { method: "POST" });
+
+  if (!ok || !data.ticket) {
+    return { success: false as const, error: data.message ?? "Failed to escalate ticket" };
+  }
+
+  revalidatePath("/tickets");
+  revalidatePath(`/tickets/${ticketId}`);
+  return { success: true as const, ticket: data.ticket };
+}
+
+export async function deleteTicketAction(ticketId: string) {
+  const { ok, data } = await serverFetch<{
+    success: boolean;
+    scope?: "USER" | "GLOBAL";
+    message?: string;
+  }>(`/tickets/${ticketId}`, { method: "DELETE" });
+
+  if (!ok) {
+    return { success: false as const, error: data.message ?? "Failed to delete ticket" };
+  }
+
+  revalidatePath("/tickets");
+  return { success: true as const, scope: data.scope };
+}
+
+export async function closeTicketAction(ticketId: string) {
+  const { ok, data } = await serverFetch<{
+    success: boolean;
+    ticket?: Ticket;
+    message?: string;
+  }>(`/tickets/${ticketId}/close`, { method: "POST" });
+
+  if (!ok || !data.ticket) {
+    return { success: false as const, error: data.message ?? "Failed to close ticket" };
+  }
+
+  revalidatePath("/tickets");
+  revalidatePath(`/tickets/${ticketId}`);
+  return { success: true as const, ticket: data.ticket };
+}
+
+export async function retryTriageAction(ticketId: string) {
+  const { ok, data } = await serverFetch<{
+    success: boolean;
+    aiStatus?: string;
+    message?: string;
+  }>(`/tickets/${ticketId}/ai/retry`, { method: "POST" });
+
+  if (!ok) {
+    return { success: false as const, error: data.message ?? "Failed to retry AI triage" };
+  }
+
+  revalidatePath("/tickets");
+  revalidatePath(`/tickets/${ticketId}`);
+  return { success: true as const };
 }

@@ -9,3 +9,11 @@ export function validateBody<T>(schema: ZodType<T>) {
     next();
   };
 }
+
+// Route params (?id / :id) validate karne ke liye reusable middleware (e.g., UUID check)
+export function validateParams<T>(schema: ZodType<T>) {
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    schema.parse(req.params);
+    next();
+  };
+}

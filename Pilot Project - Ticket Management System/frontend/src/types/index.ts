@@ -7,6 +7,7 @@ export interface User{
     role:Role;
     isActive?:boolean;
     departmentId?:string|null;
+    department?: { id: string; name: string } | null;
     createdAt?:string;
 }
 
@@ -23,6 +24,10 @@ export interface Department {
   id: string;
   name: string;
   description: string | null;
+  _count?: {
+    users: number;
+    tickets: number;
+  };
 }
 
 export interface TicketUserSummary {
@@ -46,6 +51,13 @@ export interface Ticket {
   department: { id: string; name: string } | null;
   createdAt: string;
   updatedAt: string;
+  isEscalated: boolean;
+  escalatedToRole: Role | null;
+aiStatus: AiStatus;
+aiSentiment: Sentiment | null;
+aiReasoning: string | null;
+aiSummary: string | null;
+aiSuggestedReply: string | null;
 }
 
 export interface PaginationMeta {
@@ -60,7 +72,9 @@ export type AuditAction =
   | "STATUS_CHANGED"
   | "PRIORITY_CHANGED"
   | "ASSIGNED"
-  | "DEPARTMENT_CHANGED";
+  | "DEPARTMENT_CHANGED"
+  | "AI_TRIAGED"
+  | "ESCALATED";
 
 export interface TicketComment {
   id: string;
@@ -95,3 +109,6 @@ export interface StaffMember {
   role: Role;
   departmentId: string | null;
 }
+
+export type Sentiment = "POSITIVE" | "NEUTRAL" | "NEGATIVE" | "ANGRY";
+export type AiStatus = "PENDING" | "COMPLETED" | "FAILED" | "SKIPPED";

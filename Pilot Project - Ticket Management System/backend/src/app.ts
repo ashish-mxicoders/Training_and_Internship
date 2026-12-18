@@ -2,7 +2,11 @@ import express from "express";
 import cors from"cors";
 import helmet from "helmet";
 import {prisma} from "./config/prisma.js"
-import {errorHandler } from "./middlewares/error.middleware.js"
+import { authenticate } from "./middlewares/auth.middleware.js";
+import { errorHandler } from "./middlewares/error.middleware.js";
+import { requireRole } from "./middlewares/rbac.middleware.js";
+import { bullBoardRouter } from "./queues/bull-board.js";
+import { AppError } from "./utils/AppError.js";
 import cookieParser from "cookie-parser";
 import authRoutes from "./modules/auth/auth.routes.js"
 import departmentRoutes from "./modules/departments/department.routes.js";
@@ -35,9 +39,24 @@ app.use("/api/departments", departmentRoutes);
 app.use("/api/tickets", ticketRoutes);
 app.use("/api/users", userRoutes);
 
+// BullMQ Live Queue Dashboard (Sirf AGENT / SUPERVISOR / ADMIN ke liye)
+// Bull Board ke inline UI scripts ke liye sirf is route par CSP relax kiya hai
+app.use(
+  "/admin/queues",
+  helmet({ contentSecurityPolicy: false }),
+  authenticate,
+  requireRole("AGENT", "SUPERVISOR", "ADMIN"),
+  bullBoardRouter
+);
+
 
 //the routes will be mounted here 
 
-app.use(errorHandler)
+// Unknown API routes ke liye clean JSON 404 (HTML ki jagah)
+app.use((_req, _res, next) => {
+  next(new AppError(404, "Route not found"));
+});
+
+app.use(errorHandler);
 
 export default app;

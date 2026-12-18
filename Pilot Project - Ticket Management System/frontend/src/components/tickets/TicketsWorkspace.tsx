@@ -2,33 +2,40 @@
 
 import { LayoutGrid, List } from "lucide-react";
 import { useUIStore } from "@/store/useUIStore";
-import type { Department, PaginationMeta, Role, Ticket } from "@/types";
+import type { Department, Role, Ticket } from "@/types";
 import { Button } from "@/components/ui/button";
+import { AutoRefreshPending } from "./AutoRefreshPending";
 import { TicketBoard } from "./TicketBoard";
 import { TicketFilters } from "./TicketFilters";
-import { TicketTable } from "./TicketTable";
 
 interface TicketsWorkspaceProps {
   tickets: Ticket[];
-  pagination: PaginationMeta;
   departments: Department[];
   userRole: Role;
   earliestDate?: string | null;
+  // Server-rendered TicketTable slot (0 client JS for table rows!)
+  tableSlot: React.ReactNode;
 }
 
 export function TicketsWorkspace({
   tickets,
-  pagination,
   departments,
   userRole,
   earliestDate,
+  tableSlot,
 }: TicketsWorkspaceProps) {
   const { ticketView, setTicketView } = useUIStore();
+  const hasPendingAI = tickets.some((t) => t.aiStatus === "PENDING");
 
   return (
     <div className="space-y-4">
+      <AutoRefreshPending hasPending={hasPendingAI} />
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <TicketFilters departments={departments} earliestDate={earliestDate} />
+        <TicketFilters
+          departments={departments}
+          earliestDate={earliestDate}
+          userRole={userRole}
+        />
 
         {/* List / Board Toggle */}
         <div className="flex items-center rounded border border-border bg-muted/40 p-0.5">
@@ -64,7 +71,7 @@ export function TicketsWorkspace({
       </div>
 
       {ticketView === "list" ? (
-        <TicketTable tickets={tickets} pagination={pagination} />
+        tableSlot
       ) : (
         <TicketBoard tickets={tickets} userRole={userRole} />
       )}

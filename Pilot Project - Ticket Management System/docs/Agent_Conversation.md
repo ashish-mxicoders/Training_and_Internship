@@ -266,3 +266,133 @@
   - `Pilot Project - Ticket Management System/backend/prisma/seeds/tickets.seed.ts` — Expanded to 10 realistic tickets across all statuses, priorities, and date ranges with public/internal comments and `AuditLog` entries.
   - `Pilot Project - Ticket Management System/backend/prisma/seed.ts` — Added `--reset` flag (`clearDatabase()`) to cleanly wipe child-to-parent tables before re-seeding.
   - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #30.
+
+### 31. Backend Hardening & Next.js 16 Server/Client Optimizations
+- **User Request:** Requested implementing backend `validateParams` (UUID validation) + JSON 404 handler, plus 5 Next.js 16 frontend optimizations (Server/Client composition splits, `next/dynamic` lazy modal, `<Suspense>` streaming, and detail loading skeleton).
+- **Files Created/Updated:**
+  - `Pilot Project - Ticket Management System/backend/src/middlewares/validate.middleware.ts`, `ticket.schema.ts`, `ticket.routes.ts` — Added `validateParams(ticketIdParamSchema)` on `:id` routes.
+  - `Pilot Project - Ticket Management System/backend/src/app.ts` — Added JSON 404 fallback middleware before `errorHandler`.
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/TicketPagination.tsx` & `EmptyTicketsState.tsx` — Extracted small client leaves so `TicketTable.tsx` is a pure Server Component.
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/TicketsWorkspace.tsx` & `tickets/page.tsx` — Passed server-rendered `tableSlot` and wrapped data loading in `<Suspense>`.
+  - `Pilot Project - Ticket Management System/frontend/src/components/layout/AppShell.tsx` — Lazy-loaded `CreateTicketModal` with `next/dynamic` (`ssr: false`).
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/TicketDetailView.tsx` & `tickets/[id]/page.tsx` — Applied Server/Client composition slots (`descriptionSlot`, `historySlot`).
+  - `Pilot Project - Ticket Management System/frontend/src/app/(dashboard)/tickets/[id]/loading.tsx` — Created two-column streaming skeleton.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #31.
+
+### 32. Set Custom `jobId: ticketId` in BullMQ Queue (Slice 4 Part 2)
+- **User Request:** Requested setting a custom `jobId: ticketId` in `ticket.queue.ts` so Redis job keys are uniquely tied to each ticket ID.
+- **Files Updated:**
+  - `Pilot Project - Ticket Management System/backend/src/queues/ticket.queue.ts` — Added `jobId: ticketId` to `ticketTriageQueue.add(...)` options.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #32.
+
+### 33. Enqueued AI Triage Job on Ticket Creation (`ticket.service.ts`)
+- **User Request:** Requested wiring `enqueueTicketTriage(ticket.id)` inside `createTicket` in `ticket.service.ts`.
+- **Files Updated:**
+  - `Pilot Project - Ticket Management System/backend/src/modules/tickets/ticket.service.ts` — Saved `$transaction` result as `ticket`, called `await enqueueTicketTriage(ticket.id)`, and returned `ticket`.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #33.
+
+### 34. Added RBAC-Protected Bull Board Queue UI (`/admin/queues`)
+- **User Request:** Requested installing Bull Board and restricting queue dashboard access to `ADMIN`, `SUPERVISOR`, and `AGENT` roles.
+- **Files Created/Updated:**
+  - `Pilot Project - Ticket Management System/backend/package.json` — Installed `@bull-board/api` and `@bull-board/express`.
+  - `Pilot Project - Ticket Management System/backend/src/queues/bull-board.ts` — Configured `ExpressAdapter` and `createBullBoard` for `ticketTriageQueue`.
+  - `Pilot Project - Ticket Management System/backend/src/app.ts` — Mounted `/admin/queues` behind `authenticate` and `requireRole("AGENT", "SUPERVISOR", "ADMIN")` with route-scoped CSP relaxation for the Bull Board UI.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #34.
+
+### 35. Bull Board Progress/ReturnValue Upgrade, Faster Gemini Model & Post-Slice 6 Ideas
+- **User Request:**
+  1. Noted slow triage time and `returnValue: null` / empty `Progress` in Bull Board.
+  2. Decided Customers (`USER`) should NOT select or see `Priority` (or internal AI insights), and dashboard should auto-refresh when `PENDING` AI jobs finish.
+  3. Logged future **Post-Slice 6 Backlog** ideas (to build after finishing the 16-week roadmap):
+     - **Multi-Tenant Workspaces / Organizations:** Public vs Private workspaces, custom workspace URLs, invite/remove members, per-workspace roles & ticket isolation.
+     - **Internal Staff-Only Tickets:** Staff-created internal tickets (with or without a customer) and a customer-visibility toggle.
+- **Files Updated:**
+  - `Pilot Project - Ticket Management System/backend/src/modules/ai/gemini.client.ts` — Switched `GEMINI_MODEL` to `gemini-2.5-flash-lite` for faster triage (~1–2s) and higher free-tier limits.
+  - `Pilot Project - Ticket Management System/backend/src/queues/ticket.worker.ts` — Added `job.updateProgress(...)`, `job.log(...)`, and returned the structured Gemini result so Bull Board displays `returnValue`, `Progress`, and `Logs`.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #35.
+
+### 36. Completed Slice 4 Part 3 (Frontend AI Insights, Customer Simplified UI & Live Auto-Refresh)
+- **User Request:** Requested implementing all Slice 4 Part 3 changes: AI Insights panel (`AIPanel.tsx`), `SentimentBadge` & `EscalatedBadge`, live auto-refresh on `PENDING` AI jobs, draft-reply loading into the comment box, and hiding internal fields (`Priority`, `Assignee`, `AI Insights`) from `USER` across both UI and API.
+- **Files Created/Updated:**
+  - `Pilot Project - Ticket Management System/backend/src/modules/tickets/ticket.service.ts` & `ticket.controller.ts` — Enforced `MEDIUM` initial priority when `USER` creates a ticket.
+  - `Pilot Project - Ticket Management System/frontend/src/actions/ticket.action.ts` — Added `summarizeTicketAction` and `draftReplyAction`.
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/TicketBadges.tsx` — Added `SentimentBadge` and `EscalatedBadge`.
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/AutoRefreshPending.tsx` — Created 2.5s `router.refresh()` poller active only while `aiStatus === "PENDING"`.
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/AIPanel.tsx` — Created staff-only AI Insights card (sentiment, escalation, reasoning, summarize, and draft reply).
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/TicketComments.tsx`, `TicketDetailView.tsx`, `TicketAuditHistory.tsx` — Wired draft-reply prefill, `AI_TRIAGED` label, `AutoRefreshPending`, and role-scoped metadata visibility.
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/CreateTicketModal.tsx`, `AppShell.tsx`, `TicketFilters.tsx`, `TicketTable.tsx`, `TicketBoard.tsx`, `TicketsWorkspace.tsx`, `tickets/page.tsx` — Simplified `USER` views by hiding priority, assignee, and internal AI badges while displaying them for staff.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #36.
+
+### 37. UI Polish: Full-Row Clickable Table & Redesigned Compact Detail/AI Panels
+- **User Request:** Requested making entire horizontal table rows clickable with a distinct hover highlight, and redesigning the Ticket Detail right-side Details & AI Insights cards (including better placement of Summarize and Draft Reply buttons).
+- **Files Created/Updated:**
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/ClickableTableRow.tsx` — Added lightweight client row wrapper navigating to `/tickets/[id]` on click with crisp hover highlight.
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/TicketTable.tsx` — Wired `ClickableTableRow`.
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/TicketDetailView.tsx` — Redesigned right `Details` card into a compact 2-column property grid with a clean header bar.
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/AIPanel.tsx` — Redesigned AI Insights card with header bar, grouped sentiment/reasoning callout, and side-by-side `Summarize`/`Refresh` + `Draft Reply` buttons.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #37.
+
+### 38. Relocated AI Summary Bar & Comment Box AI Reply Trigger
+- **User Request:** Requested placing a gold expandable `"Generate AI Summary for this ticket"` bar directly above the Description card, adding an AI Draft Reply icon button with tooltip inside the Comment composer, and simplifying the right-side AI Triage card.
+- **Files Updated:**
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/TicketComments.tsx` — Added golden Sparkles `Generate AI Reply` icon button with hover tooltip inside the reply composer.
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/TicketDetailView.tsx` — Added expandable golden AI Summary bar above Description with bold typography and refresh toggle.
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/AIPanel.tsx` — Simplified right-panel card to focus on AI triage status, sentiment, escalation, and reasoning.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #38.
+
+### 39. Role-Based Manual Escalation (`AGENT → SUPERVISOR → ADMIN`) & AI Summary Bar UI Polish
+- **User Request:** Requested removing automatic AI escalation on `URGENT`/`ANGRY` tickets in favor of role-based manual escalation (`AGENT → SUPERVISOR`, `SUPERVISOR → ADMIN`), and refining the AI Ticket Summary bar colors, font weight, and sizing to look clean in both light and dark modes.
+- **Files Updated:**
+  - `Pilot Project - Ticket Management System/backend/prisma/schema.prisma` — Added `escalatedToRole Role?` on `Ticket` and `ESCALATED` to `AuditAction`.
+  - `Pilot Project - Ticket Management System/backend/src/queues/ticket.worker.ts` — Removed automatic `isEscalated` calculation from AI triage so escalation is strictly manual/role-based.
+  - `Pilot Project - Ticket Management System/backend/src/modules/tickets/ticket.service.ts`, `ticket.controller.ts`, `ticket.routes.ts` — Added `POST /api/tickets/:id/escalate` (`AGENT` → `SUPERVISOR`, `SUPERVISOR` → `ADMIN`) with atomic `AuditLog` entry.
+  - `Pilot Project - Ticket Management System/frontend/src/types/index.ts`, `actions/ticket.action.ts` — Added `escalatedToRole`, `ESCALATED` audit action, and `escalateTicketAction`.
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/TicketBadges.tsx`, `TicketAuditHistory.tsx`, `TicketTable.tsx`, `TicketBoard.tsx`, `TicketDetailView.tsx` — Added `Escalated → Supervisor` / `Escalated → Admin` badge, role-gated Escalate button in the Details card, and calm primary-accented AI Ticket Summary bar styling.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #39.
+
+### 40. Board Card Click/Hover, Clean AI Summary Formatting, Closed Ticket Lock & Role-Scoped Soft Delete
+- **User Request:** Requested clickable hover-highlighted Kanban cards, clean AI summary rendering without raw `* **...**` markdown, locking closed tickets against updates/replies (while keeping AI summary accessible), and role-scoped ticket deletion (`USER` hides from own dashboard only; staff deletes globally for everyone).
+- **Files Updated:**
+  - `Pilot Project - Ticket Management System/backend/prisma/schema.prisma` — Added `userDeletedAt DateTime?` and `deletedAt DateTime?` (with indexes) on `Ticket` and applied migration `20261218060357_add_ticket_soft_delete`.
+  - `Pilot Project - Ticket Management System/backend/src/modules/tickets/ticket.service.ts`, `ticket.controller.ts`, `ticket.routes.ts` — Added `DELETE /api/tickets/:id` (`deleteTicket` with `USER` vs staff scoping), filtered `deletedAt`/`userDeletedAt` in read/list queries, and blocked updates/escalations on `CLOSED` tickets.
+  - `Pilot Project - Ticket Management System/backend/src/modules/comments/comment.service.ts`, `backend/src/modules/ai/ai.service.ts` — Blocked replies and draft replies on `CLOSED` tickets (while keeping `summarizeTicket` available) and refined summary prompt to avoid raw markdown bold headers.
+  - `Pilot Project - Ticket Management System/frontend/src/actions/ticket.action.ts` — Added `deleteTicketAction`.
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/TicketBoard.tsx` — Made Kanban cards clickable with hover highlight and locked drag/status dropdowns for `CLOSED` tickets.
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/TicketComments.tsx`, `TicketDetailView.tsx` — Added `FormattedSummary` parser for clean bullet/bold rendering, locked inputs/composer on `CLOSED` tickets, and added two-step `"Delete Ticket"` confirmation in the Details card.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #40.
+
+### 41. Close Ticket Option for Users & Staff with Yes/No AlertDialog
+- **User Request:** Requested allowing both users (ticket creators) and support staff to close a ticket (while keeping `RESOLVED` tickets open for replies) with a Yes/No confirmation alert.
+- **Files Updated:**
+  - `Pilot Project - Ticket Management System/backend/src/modules/tickets/ticket.service.ts`, `ticket.controller.ts`, `ticket.routes.ts` — Added `POST /api/tickets/:id/close` (`closeTicket`) with role/ownership checks and atomic `STATUS_CHANGED` audit log entry.
+  - `Pilot Project - Ticket Management System/frontend/src/actions/ticket.action.ts` — Added `closeTicketAction`.
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/TicketDetailView.tsx` — Added `"Close Ticket"` button with `AlertDialog` (`Yes` / `No`) confirmation in the Details card for both `USER` and staff when ticket is not already `CLOSED`.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #41.
+
+### 42. Logo Navigation, Departments CRUD & Admin User/Role Management
+- **User Request:** Requested making the TopNav logo link to `/tickets`, adding full Departments CRUD for `SUPERVISOR` and `ADMIN`, and adding Admin user/role/department/active-status management (`USER` ↔ `AGENT` ↔ `SUPERVISOR` ↔ `ADMIN`, activate/deactivate).
+- **Files Created/Updated:**
+  - `Pilot Project - Ticket Management System/backend/src/modules/departments/department.schema.ts`, `department.service.ts`, `department.controller.ts`, `department.routes.ts` — Added `PATCH /api/departments/:id` and `DELETE /api/departments/:id` (`SUPERVISOR`, `ADMIN`) plus staff/ticket counts on list.
+  - `Pilot Project - Ticket Management System/backend/src/modules/users/user.schema.ts`, `user.service.ts`, `user.controller.ts`, `user.routes.ts` — Added `GET /api/users` and `PATCH /api/users/:id` (`ADMIN` only) to update `role`, `departmentId`, and `isActive` with self-demotion/self-deactivation guards.
+  - `Pilot Project - Ticket Management System/frontend/src/components/layout/TopNav.tsx`, `Sidebar.tsx` — Wrapped `"Pilot Desk"` logo in `<Link href="/tickets">` and enabled `/admin` nav item for `SUPERVISOR` and `ADMIN`.
+  - `Pilot Project - Ticket Management System/frontend/src/types/index.ts`, `actions/admin.action.ts` — Added Department & User admin types and server actions.
+  - `Pilot Project - Ticket Management System/frontend/src/components/admin/AdminWorkspace.tsx`, `frontend/src/app/(dashboard)/admin/page.tsx` — Built Departments CRUD UI (`SUPERVISOR` + `ADMIN`) and Users & Roles management UI (`ADMIN` only).
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #42.
+
+### 43. Admin Panel Filters, Sorting & Supervisor RBAC Guards
+- **User Request:** Requested rich filtering & sorting for Departments (name, most/fewest tickets, most/fewest staff) and Users (role filter, active status filter, role hierarchy sort, joined date sort, name sort), plus granting `SUPERVISOR` access to the Users & Roles tab while disabling/blocking `SUPERVISOR`/`ADMIN` role promotion and edits on supervisor/admin accounts.
+- **Files Updated:**
+  - `Pilot Project - Ticket Management System/backend/src/modules/users/user.service.ts`, `user.controller.ts`, `user.routes.ts` — Allowed `SUPERVISOR` on `GET /api/users` and `PATCH /api/users/:id` with strict RBAC guards (cannot modify `ADMIN`/`SUPERVISOR` users, cannot assign `ADMIN`/`SUPERVISOR` roles, cannot modify own role/status).
+  - `Pilot Project - Ticket Management System/frontend/src/app/(dashboard)/admin/page.tsx` — Fetched `/users` for both `ADMIN` and `SUPERVISOR`.
+  - `Pilot Project - Ticket Management System/frontend/src/components/admin/AdminWorkspace.tsx` — Added Department search/sort, User search/role-filter/status-filter/sort, Joined date column, and Supervisor UI guards (disabled `SUPERVISOR`/`ADMIN` role options and locked `SUPERVISOR`/`ADMIN` target rows).
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #43.
+
+### 44. Auto-Backfill Pending Tickets into BullMQ, Manual AI Retry & Bounded Polling
+- **User Request:** Requested enqueuing all existing `PENDING` tickets into BullMQ on startup so seeded/missed tickets get processed (or marked `FAILED`/`SKIPPED` after 3 attempts), adding a manual `"Retry AI Triage"` button for staff, and capping polling so `/tickets` never refreshes infinitely if AI/Redis is down.
+- **Files Updated:**
+  - `Pilot Project - Ticket Management System/backend/src/queues/ticket.queue.ts`, `ticket.worker.ts` — Added `enqueuePendingTickets()` backfill on worker startup, `forceRetry` support (removing stale job ID before re-queueing), and Redis-down `FAILED` fallback.
+  - `Pilot Project - Ticket Management System/backend/src/modules/ai/ai.service.ts`, `ai.controller.ts`, `ticket.routes.ts` — Added `POST /api/tickets/:id/ai/retry` (`AGENT`, `SUPERVISOR`, `ADMIN`) to reset `aiStatus: "PENDING"` and re-enqueue.
+  - `Pilot Project - Ticket Management System/frontend/src/actions/ticket.action.ts` — Added `retryTriageAction`.
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/AIPanel.tsx`, `TicketTable.tsx` — Added `"Retry AI Triage"` button for staff when `aiStatus !== "COMPLETED"` and clear `Failed`/`Skipped` labels in table.
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/AutoRefreshPending.tsx` — Added `MAX_POLL_ATTEMPTS = 15` cap and tab visibility check to prevent infinite refresh loops.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #44.
