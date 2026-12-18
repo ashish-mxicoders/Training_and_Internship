@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { updateTicketAction } from "@/actions/ticket.action";
 import type { Role, Ticket, TicketStatus } from "@/types";
@@ -29,6 +30,7 @@ interface TicketBoardProps {
 }
 
 export function TicketBoard({ tickets, userRole }: TicketBoardProps) {
+  const router = useRouter();
   const canEditStatus = userRole !== "USER";
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [dragOverCol, setDragOverCol] = useState<TicketStatus | null>(null);
@@ -94,15 +96,29 @@ export function TicketBoard({ tickets, userRole }: TicketBoardProps) {
 
             {/* Cards */}
             <div className="flex flex-1 flex-col gap-2">
-              {colTickets.map((t) => (
+              {colTickets.map((t) => {
+                const isCardDraggable = canEditStatus && t.status !== "CLOSED";
+                return (
                 <div
                   key={t.id}
-                  draggable={canEditStatus}
-                  onDragStart={(e) =>
-                    e.dataTransfer.setData("text/plain", t.id)
-                  }
-                  className={`rounded border border-border bg-card p-2.5 shadow-2xs space-y-2 ${
-                    canEditStatus ? "cursor-grab active:cursor-grabbing" : ""
+                  draggable={isCardDraggable}
+                  onDragStart={(e) => {
+                    if (!isCardDraggable) return;
+                    e.dataTransfer.setData("text/plain", t.id);
+                  }}
+                  onClick={(e) => {
+                    const target = e.target as HTMLElement;
+                    if (
+                      target.closest(
+                        'a, button, [role="combobox"], [role="listbox"], [data-slot="select-trigger"]'
+                      )
+                    ) {
+                      return;
+                    }
+                    router.push(`/tickets/${t.id}`);
+                  }}
+                  className={`rounded border border-border bg-card p-2.5 shadow-2xs space-y-2 cursor-pointer transition-colors hover:bg-accent/70 hover:border-primary/30 dark:hover:bg-muted/80 ${
+                    canEditStatus ? "active:cursor-grabbing" : ""
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -125,7 +141,7 @@ export function TicketBoard({ tickets, userRole }: TicketBoardProps) {
                   {canEditStatus && (t.aiSentiment || t.isEscalated) && (
                     <div className="flex flex-wrap items-center gap-1">
                       {t.aiSentiment && <SentimentBadge sentiment={t.aiSentiment} />}
-                      {t.isEscalated && <EscalatedBadge />}
+                      {t.isEscalated && <EscalatedBadge toRole={t.escalatedToRole} />}
                     </div>
                   )}
 
@@ -137,32 +153,35 @@ export function TicketBoard({ tickets, userRole }: TicketBoardProps) {
                     </span>
 
                     {canEditStatus && (
-                      <Select
-                        value={t.status}
-                        disabled={updatingId === t.id}
-                        onValueChange={(v) =>
-                          handleStatusChange(t.id, v as TicketStatus)
-                        }
-                      >
-                        <SelectTrigger className="h-6 w-24 px-1.5 text-[10px]">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent position="popper">
-                          {COLUMNS.map((c) => (
-                            <SelectItem
-                              key={c.status}
-                              value={c.status}
-                              className="text-xs"
-                            >
-                              {c.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      <div onClick={(e) => e.stopPropagation()}>
+                        <Select
+                          value={t.status}
+                          disabled={updatingId === t.id || t.status === "CLOSED"}
+                          onValueChange={(v) =>
+                            handleStatusChange(t.id, v as TicketStatus)
+                          }
+                        >
+                          <SelectTrigger className="h-6 w-24 px-1.5 text-[10px]">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent position="popper">
+                            {COLUMNS.map((c) => (
+                              <SelectItem
+                                key={c.status}
+                                value={c.status}
+                                className="text-xs"
+                              >
+                                {c.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
                     )}
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         );

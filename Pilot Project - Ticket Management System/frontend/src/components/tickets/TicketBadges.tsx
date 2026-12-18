@@ -1,4 +1,4 @@
-import type { Priority, Sentiment, TicketStatus } from "@/types";
+import type { Priority, Role, Sentiment, TicketStatus } from "@/types";
 import { Badge } from "@/components/ui/badge";
 
 const STATUS_STYLES: Record<
@@ -107,13 +107,20 @@ export function SentimentBadge({ sentiment }: { sentiment: Sentiment }) {
   );
 }
 
-export function EscalatedBadge() {
+const ESCALATED_ROLE_LABELS: Record<Role, string> = {
+  USER: "User",
+  AGENT: "Agent",
+  SUPERVISOR: "Supervisor",
+  ADMIN: "Admin",
+};
+
+export function EscalatedBadge({ toRole }: { toRole?: Role | null }) {
   return (
     <Badge
       variant="destructive"
       className="rounded-[3px] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide"
     >
-      Escalated
+      {toRole ? `Escalated → ${ESCALATED_ROLE_LABELS[toRole]}` : "Escalated"}
     </Badge>
   );
 }

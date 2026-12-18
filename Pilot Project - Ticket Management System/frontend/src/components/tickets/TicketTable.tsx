@@ -9,6 +9,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { ClickableTableRow } from "./ClickableTableRow";
 import { EmptyTicketsState } from "./EmptyTicketsState";
 import {
   EscalatedBadge,
@@ -70,7 +71,7 @@ export function TicketTable({ tickets, pagination, userRole }: TicketTableProps)
           </TableHeader>
           <TableBody>
             {tickets.map((t) => (
-              <TableRow key={t.id} className="h-10 hover:bg-muted/30">
+              <ClickableTableRow key={t.id} href={`/tickets/${t.id}`}>
                 <TableCell className="font-mono text-xs font-medium text-muted-foreground">
                   <Link
                     href={`/tickets/${t.id}`}
@@ -104,7 +105,7 @@ export function TicketTable({ tickets, pagination, userRole }: TicketTableProps)
                             {t.aiStatus === "PENDING" ? "Analyzing..." : "—"}
                           </span>
                         )}
-                        {t.isEscalated && <EscalatedBadge />}
+                        {t.isEscalated && <EscalatedBadge toRole={t.escalatedToRole} />}
                       </div>
                     </TableCell>
                   </>
@@ -120,7 +121,7 @@ export function TicketTable({ tickets, pagination, userRole }: TicketTableProps)
                 <TableCell className="text-right text-xs text-muted-foreground tabular-nums">
                   {format(new Date(t.createdAt), "dd MMM yyyy")}
                 </TableCell>
-              </TableRow>
+              </ClickableTableRow>
             ))}
           </TableBody>
         </Table>

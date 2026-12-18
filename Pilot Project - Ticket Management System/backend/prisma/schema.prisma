@@ -96,11 +96,15 @@ model Ticket {
   auditLogs AuditLog[]
 
   isEscalated      Boolean    @default(false)
+  escalatedToRole  Role?
   aiStatus         AiStatus   @default(PENDING)
   aiSentiment      Sentiment?
   aiReasoning      String?
   aiSummary        String?
   aiSuggestedReply String?
+
+  userDeletedAt DateTime?
+  deletedAt     DateTime?
 
   updatedAt DateTime @updatedAt
 
@@ -111,6 +115,8 @@ model Ticket {
   @@index([departmentId])
   @@index([aiSentiment])
   @@index([isEscalated])
+  @@index([deletedAt])
+  @@index([userDeletedAt])
   @@map("tickets")
 }
 
@@ -121,6 +127,7 @@ enum AuditAction {
   ASSIGNED
   DEPARTMENT_CHANGED
   AI_TRIAGED
+  ESCALATED
 }
 
 model Comment {

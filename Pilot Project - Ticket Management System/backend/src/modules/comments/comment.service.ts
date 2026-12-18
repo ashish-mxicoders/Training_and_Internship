@@ -8,7 +8,11 @@ export async  function addComment(ticketId:string,
     user:JwtPayload,
     input:CreateCommentInput
 ){
-await assertTicketReadAccess(ticketId,user);
+const ticket = await assertTicketReadAccess(ticketId,user);
+
+if (ticket.status === "CLOSED") {
+      throw new AppError(400, "Cannot reply to a closed ticket.");
+}
 
 //secuirty : customer internal note nhi dekh skta
 if(user.role === "USER" && input.isInternal){

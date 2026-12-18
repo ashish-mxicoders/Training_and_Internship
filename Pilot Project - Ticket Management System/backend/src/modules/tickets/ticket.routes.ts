@@ -22,6 +22,20 @@ router.patch(
   ticketController.update
 );
 
+// Role-based manual escalation: AGENT -> SUPERVISOR -> ADMIN
+router.post(
+  "/:id/escalate",
+  validateParams(ticketIdParamSchema),
+  requireRole("AGENT", "SUPERVISOR"),
+  ticketController.escalate
+);
+
+// Role-scoped delete: USER hides from own view; Staff removes globally
+router.delete("/:id", validateParams(ticketIdParamSchema), ticketController.remove);
+
+// Close ticket: USER (creator) and Staff can close a ticket
+router.post("/:id/close", validateParams(ticketIdParamSchema), ticketController.close);
+
 // Ticket comments endpoint (POST /api/tickets/:id/comments)
 router.post(
   "/:id/comments",

@@ -74,7 +74,7 @@ export async function summarizeTicket(ticketId: string) {
       },
     },
   });
-  if (!ticket) throw new AppError(404, "Ticket not found.");
+  if (!ticket || ticket.deletedAt) throw new AppError(404, "Ticket not found.");
 
   const threadText = ticket.comments
     .map((c) => `[${c.author.role} - ${c.author.name}${c.isInternal ? " (Internal)" : ""}]: ${c.body}`)
@@ -82,7 +82,7 @@ export async function summarizeTicket(ticketId: string) {
 
   const response = await geminiClient.models.generateContent({
     model: GEMINI_MODEL,
-    contents: `Summarize this support ticket and its conversation in 3 short bullet points (max 80 words total):\n\nTitle: ${ticket.title}\nDescription: ${ticket.description}\n\nComments:\n${threadText || "No comments yet."}`,
+    contents: `Summarize this support ticket and its conversation in 3 concise plain-text bullet points (max 80 words total). Do not use markdown bold (**) or headers:\n\nTitle: ${ticket.title}\nDescription: ${ticket.description}\n\nComments:\n${threadText || "No comments yet."}`,
   });
 
   const aiSummary = response.text?.trim() ?? "Unable to generate summary.";
@@ -112,7 +112,10 @@ export async function draftAgentReply(ticketId: string) {
       },
     },
   });
-  if (!ticket) throw new AppError(404, "Ticket not found.");
+  if (!ticket || ticket.deletedAt) throw new AppError(404, "Ticket not found.");
+  if (ticket.status === "CLOSED") {
+    throw new AppError(400, "Cannot draft a reply for a closed ticket.");
+  }
 
   const publicThread = ticket.comments
     .map((c) => `[${c.author.name}]: ${c.body}`)

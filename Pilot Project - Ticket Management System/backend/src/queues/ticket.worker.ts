@@ -59,10 +59,8 @@ export function startTicketWorker() {
             )
           : undefined;
 
-      const isEscalated =
-        result.sentiment === "ANGRY" || result.priority === "URGENT";
-
-      // Transaction: Ticket AI fields + AuditLog ek saath update honge
+      // AI auto-triage sirf priority/sentiment/department suggest karta hai;
+      // Escalation ab human decision hai (AGENT -> SUPERVISOR -> ADMIN)
       await prisma.$transaction(async (tx) => {
         await tx.ticket.update({
           where: { id: ticketId },
@@ -71,7 +69,6 @@ export function startTicketWorker() {
             aiSentiment: result.sentiment,
             aiReasoning: result.reasoning,
             priority: result.priority,
-            isEscalated,
             ...(matchedDept ? { departmentId: matchedDept.id } : {}),
           },
         });
@@ -80,7 +77,7 @@ export function startTicketWorker() {
           data: {
             action: "AI_TRIAGED",
             oldValue: ticket.priority,
-            newValue: `${result.priority} | ${result.sentiment}${isEscalated ? " | ESCALATED" : ""}`,
+            newValue: `${result.priority} | ${result.sentiment}`,
             ticketId,
             actorId: ticket.creatorId,
           },
@@ -89,7 +86,7 @@ export function startTicketWorker() {
 
       await job.updateProgress(100);
       logger.info(
-        { ticketId, sentiment: result.sentiment, priority: result.priority, isEscalated },
+        { ticketId, sentiment: result.sentiment, priority: result.priority },
         "✅ AI triage completed"
       );
 
@@ -98,7 +95,6 @@ export function startTicketWorker() {
         sentiment: result.sentiment,
         priority: result.priority,
         department: matchedDept?.name ?? ticket.departmentId ?? null,
-        isEscalated,
         reasoning: result.reasoning,
       };
     },

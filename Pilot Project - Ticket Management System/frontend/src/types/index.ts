@@ -7,6 +7,7 @@ export interface User{
     role:Role;
     isActive?:boolean;
     departmentId?:string|null;
+    department?: { id: string; name: string } | null;
     createdAt?:string;
 }
 
@@ -23,6 +24,10 @@ export interface Department {
   id: string;
   name: string;
   description: string | null;
+  _count?: {
+    users: number;
+    tickets: number;
+  };
 }
 
 export interface TicketUserSummary {
@@ -47,6 +52,7 @@ export interface Ticket {
   createdAt: string;
   updatedAt: string;
   isEscalated: boolean;
+  escalatedToRole: Role | null;
 aiStatus: AiStatus;
 aiSentiment: Sentiment | null;
 aiReasoning: string | null;
@@ -67,7 +73,8 @@ export type AuditAction =
   | "PRIORITY_CHANGED"
   | "ASSIGNED"
   | "DEPARTMENT_CHANGED"
-  | "AI_TRIAGED";
+  | "AI_TRIAGED"
+  | "ESCALATED";
 
 export interface TicketComment {
   id: string;

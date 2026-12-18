@@ -11,7 +11,7 @@ export function getHomeRoute(role: Role): string {
 // Route-level permission check (Edge/Proxy UX guard ke liye; real security backend RBAC pe hoti hai)
 export function canAccessPath(role: Role, pathname: string): boolean {
   if (pathname.startsWith("/admin")) {
-    return role === "ADMIN";
+    return role === "ADMIN" || role === "SUPERVISOR";
   }
   if (pathname.startsWith("/analytics")) {
     return role === "ADMIN" || role === "SUPERVISOR";

@@ -40,7 +40,7 @@ const NAV_ITEMS: NavItem[] = [
     label: "Admin Panel",
     href: "/admin",
     icon: ShieldCheck,
-    roles: ["ADMIN"],
+    roles: ["SUPERVISOR", "ADMIN"],
   },
 ];
 

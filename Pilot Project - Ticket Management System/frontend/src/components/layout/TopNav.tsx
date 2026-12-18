@@ -1,6 +1,7 @@
 "use client";
 import type { User } from "@/types";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTheme } from "next-themes";
 import {
@@ -104,14 +105,17 @@ export function TopNav({ user, onMobileMenuOpen, onCreateClick }: TopNavProps) {
           <Menu className="h-4 w-4" />
         </Button>
 
-        <div className="flex items-center gap-2">
+        <Link
+          href="/tickets"
+          className="flex items-center gap-2 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-ring hover:opacity-90 transition-opacity"
+        >
           <div className="flex h-7 w-7 items-center justify-center rounded bg-primary text-primary-foreground">
             <TicketCheck className="h-4 w-4" />
           </div>
           <span className="text-sm font-semibold tracking-tight text-foreground">
             Pilot Desk
           </span>
-        </div>
+        </Link>
       </div>
 
       {/* Center: Compact Search + Global Create CTA */}

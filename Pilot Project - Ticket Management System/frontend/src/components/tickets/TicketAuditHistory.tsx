@@ -9,6 +9,7 @@ const ACTION_LABELS: Record<AuditLog["action"], string> = {
   ASSIGNED: "updated assignee",
   DEPARTMENT_CHANGED: "changed department",
   AI_TRIAGED: "auto-triaged via AI",
+  ESCALATED: "escalated ticket",
 };
 
 export function TicketAuditHistory({ logs }: { logs: AuditLog[] }) {
