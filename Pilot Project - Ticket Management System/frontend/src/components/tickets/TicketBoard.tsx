@@ -97,7 +97,12 @@ export function TicketBoard({ tickets, userRole }: TicketBoardProps) {
             {/* Cards */}
             <div className="flex flex-1 flex-col gap-2">
               {colTickets.map((t) => {
-                const isCardDraggable = canEditStatus && t.status !== "CLOSED";
+                const isEscalationLocked =
+                  (userRole === "AGENT" &&
+                    (t.escalatedToRole === "SUPERVISOR" || t.escalatedToRole === "ADMIN")) ||
+                  (userRole === "SUPERVISOR" && t.escalatedToRole === "ADMIN");
+                const isCardDraggable =
+                  canEditStatus && t.status !== "CLOSED" && !isEscalationLocked;
                 return (
                 <div
                   key={t.id}
@@ -156,7 +161,11 @@ export function TicketBoard({ tickets, userRole }: TicketBoardProps) {
                       <div onClick={(e) => e.stopPropagation()}>
                         <Select
                           value={t.status}
-                          disabled={updatingId === t.id || t.status === "CLOSED"}
+                          disabled={
+                            updatingId === t.id ||
+                            t.status === "CLOSED" ||
+                            isEscalationLocked
+                          }
                           onValueChange={(v) =>
                             handleStatusChange(t.id, v as TicketStatus)
                           }

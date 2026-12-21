@@ -1,9 +1,10 @@
 import { prisma } from "../../config/prisma.js";
-import type { Prisma } from "../../generated/prisma/client.js";
+import type { Prisma, Role } from "../../generated/prisma/client.js";
 import type { JwtPayload } from "../../middlewares/auth.middleware.js";
 import { AppError } from "../../utils/AppError.js";
 import type { CreateTicketInput, ListTicketsQuery, UpdateTicketInput } from "./ticket.schema.js";
 import { enqueueTicketTriage } from "../../queues/ticket.queue.js";
+import { emitWebhookEvent } from "../../utils/webhook.js";
 
 // Helper 1: Check karo ki department DB me sach me exist karta hai (P2003 500 crash se bachne ke liye)
 async function assertDepartmentExists(departmentId:string){
@@ -15,16 +16,42 @@ async function assertDepartmentExists(departmentId:string){
     throw new AppError(404, "Department Not Found.")
   }
 }
-// Helper 2: Assignee sirf active staff (AGENT / SUPERVISOR / ADMIN) ho sakta hai, Customer (USER) nahi!
+export function isTicketLockedByEscalation(
+  escalatedToRole: Role | null | undefined,
+  userRole: Role
+): boolean {
+  if (!escalatedToRole) return false;
+  if (userRole === "AGENT" && (escalatedToRole === "SUPERVISOR" || escalatedToRole === "ADMIN")) {
+    return true;
+  }
+  if (userRole === "SUPERVISOR" && escalatedToRole === "ADMIN") {
+    return true;
+  }
+  return false;
+}
 
-async function assertValidAssignee(assigneeId : string ){
+export function assertNotLockedByEscalation(
+  ticket: { escalatedToRole: Role | null },
+  userRole: Role
+) {
+  if (isTicketLockedByEscalation(ticket.escalatedToRole, userRole)) {
+    throw new AppError(
+      403,
+      `Forbidden: This ticket is escalated to ${ticket.escalatedToRole} and locked for your role until reassigned back.`
+    );
+  }
+}
+
+// Helper 2: Assignee sirf active staff (AGENT / SUPERVISOR / ADMIN) ho sakta hai, Customer (USER) nahi!
+async function assertValidAssignee(assigneeId: string) {
   const staff = await prisma.user.findUnique({
-    where : {id:assigneeId},
-    select:{id:true,role:true,isActive:true},
-  })
-  if(!staff || !staff.isActive || staff.role === "USER"){
+    where: { id: assigneeId },
+    select: { id: true, role: true, isActive: true },
+  });
+  if (!staff || !staff.isActive || staff.role === "USER") {
     throw new AppError(400, "Invalid assignee : must be an active staff member.");
   }
+  return staff;
 }
 // Helper 3: Agent sirf apna assigned ticket ya apni team ki unassigned queue hi dekh/update kar sakta hai
 
@@ -90,6 +117,7 @@ export async function assertTicketReadAccess(ticketId: string, user: JwtPayload)
     select: {
       id: true,
       status: true,
+      escalatedToRole: true,
       creatorId: true,
       assigneeId: true,
       departmentId: true,
@@ -153,6 +181,13 @@ export async function createTicket(user: JwtPayload, input: CreateTicketInput) {
 
   // Non-blocking background AI triage job push karo (user ko wait nahi karna padega!)
   await enqueueTicketTriage(ticket.id);
+  void emitWebhookEvent("ticket.created", {
+  ticketId: ticket.id,
+  ticketNumber: ticket.ticketNumber,
+  title: ticket.title,
+  userEmail: ticket.creator.email,
+  userName: ticket.creator.name,
+});
   return ticket;
 }
 
@@ -180,7 +215,13 @@ export async function listTickets(user: JwtPayload, query: ListTicketsQuery) {
 
   if (query.status) where.status = query.status;
   if (query.priority) where.priority = query.priority;
-  if (query.departmentId) where.departmentId = query.departmentId;
+  if (query.departmentId) {
+    where.departmentId = query.departmentId === "NONE" ? null : query.departmentId;
+  }
+  if (query.assigneeId) where.assigneeId = query.assigneeId;
+  if (query.unassigned === "true") where.assigneeId = null;
+  if (query.isEscalated === "true") where.isEscalated = true;
+  if (query.aiSentiment) where.aiSentiment = query.aiSentiment;
   if (query.from || query.to) {
     where.createdAt = {
       ...(query.from && { gte: new Date(`${query.from}T00:00:00.000Z`) }),
@@ -219,7 +260,10 @@ export async function listTickets(user: JwtPayload, query: ListTicketsQuery) {
   ]);
 
   return {
-    tickets,
+    tickets:
+      user.role === "USER"
+        ? tickets.map((t) => ({ ...t, isEscalated: false, escalatedToRole: null }))
+        : tickets,
     earliestDate: earliest?.createdAt.toISOString() ?? null,
     pagination: {
       page: query.page,
@@ -254,7 +298,9 @@ export async function getTicketById(ticketId: string, user: JwtPayload) {
     throw new AppError(404, "Ticket not found.");
   }
 
-  return ticket;
+  return user.role === "USER"
+    ? { ...ticket, isEscalated: false, escalatedToRole: null, auditLogs: [] }
+    : ticket;
 }
 
 export async function updateTicket(ticketId: string, user: JwtPayload, input: UpdateTicketInput) {
@@ -267,6 +313,9 @@ export async function updateTicket(ticketId: string, user: JwtPayload, input: Up
     throw new AppError(400, "Closed tickets are locked and cannot be updated.");
   }
 
+  // Step 1b: Escalation lock — escalate hone ke baad lower role changes nahi kar sakta
+  assertNotLockedByEscalation(existing, user.role);
+
   // Step 2: Role & ownership authorization check
   await assertTicketUpdateAllowed(existing, user, input);
 
@@ -274,9 +323,7 @@ export async function updateTicket(ticketId: string, user: JwtPayload, input: Up
   if (input.departmentId) {
     await assertDepartmentExists(input.departmentId);
   }
-  if (input.assigneeId) {
-    await assertValidAssignee(input.assigneeId);
-  }
+  const newAssignee = input.assigneeId ? await assertValidAssignee(input.assigneeId) : null;
 
   // Audit trail entries build karo (oldValue vs newValue)
 const auditEntries: Prisma.AuditLogCreateManyInput[] = [];
@@ -324,9 +371,36 @@ if (input.departmentId !== undefined && input.departmentId !== existing.departme
   if (input.assigneeId !== undefined) data.assigneeId = input.assigneeId;
   if (input.departmentId !== undefined) data.departmentId = input.departmentId;
 
+  // De-escalation on handback:
+  // - Agar Supervisor/Admin escalated ticket kisi AGENT ko reassign kare -> unlock (clear escalation)
+  // - Agar Admin ADMIN-escalated ticket kisi SUPERVISOR ko reassign kare -> hand back to SUPERVISOR
+  if (newAssignee && existing.escalatedToRole) {
+    if (newAssignee.role === "AGENT") {
+      data.isEscalated = false;
+      data.escalatedToRole = null;
+      auditEntries.push({
+        action: "ESCALATED",
+        oldValue: existing.escalatedToRole,
+        newValue: "NONE",
+        ticketId,
+        actorId: user.userId,
+      });
+    } else if (newAssignee.role === "SUPERVISOR" && existing.escalatedToRole === "ADMIN") {
+      data.isEscalated = true;
+      data.escalatedToRole = "SUPERVISOR";
+      auditEntries.push({
+        action: "ESCALATED",
+        oldValue: "ADMIN",
+        newValue: "SUPERVISOR",
+        ticketId,
+        actorId: user.userId,
+      });
+    }
+  }
+
   // Step 5: Transaction: Ticket update aur AuditLog dono ek saath pass honge ya dono rollback honge!
-  return prisma.$transaction(async (tx) => {
-    const updated = await tx.ticket.update({
+  const updated = await prisma.$transaction(async (tx) => {
+    const ticket = await tx.ticket.update({
       where: { id: ticketId },
       data,
       include: TICKET_INCLUDE,
@@ -336,8 +410,32 @@ if (input.departmentId !== undefined && input.departmentId !== existing.departme
       await tx.auditLog.createMany({ data: auditEntries });
     }
 
-    return updated;
+    return ticket;
   });
+
+  if (input.status === "RESOLVED" && existing.status !== "RESOLVED") {
+    void emitWebhookEvent("ticket.resolved", {
+      ticketId: updated.id,
+      ticketNumber: updated.ticketNumber,
+      title: updated.title,
+      userEmail: updated.creator.email,
+      userName: updated.creator.name,
+    });
+  }
+
+  if (input.status === "CLOSED") {
+    void emitWebhookEvent("ticket.closed", {
+      ticketId: updated.id,
+      ticketNumber: updated.ticketNumber,
+      title: updated.title,
+      userEmail: updated.creator.email,
+      userName: updated.creator.name,
+      closedByRole: user.role,
+    });
+  }
+
+  return updated;
+  
 }
 
 // Role-based manual escalation: AGENT -> SUPERVISOR -> ADMIN
@@ -366,8 +464,8 @@ export async function escalateTicket(ticketId: string, user: JwtPayload) {
     throw new AppError(403, "Forbidden: Only agents or supervisors can escalate tickets.");
   }
 
-  return prisma.$transaction(async (tx) => {
-    const updated = await tx.ticket.update({
+  const updated = await prisma.$transaction(async (tx) => {
+    const ticket = await tx.ticket.update({
       where: { id: ticketId },
       data: {
         isEscalated: true,
@@ -386,8 +484,25 @@ export async function escalateTicket(ticketId: string, user: JwtPayload) {
       },
     });
 
-    return updated;
+    return ticket;
   });
+
+  const recipients = await prisma.user.findMany({
+    where: { isActive: true, role: targetRole },
+    select: { email: true, name: true },
+  });
+
+  void emitWebhookEvent("ticket.escalated", {
+    ticketId: updated.id,
+    ticketNumber: updated.ticketNumber,
+    title: updated.title,
+    escalatedToRole: targetRole,
+    notifyEmails: recipients.map((r) => r.email).join(", "),
+    userEmail: updated.creator.email,
+    userName: updated.creator.name,
+  });
+
+  return updated;
 }
 
 // Role-scoped soft delete:
@@ -414,7 +529,10 @@ export async function deleteTicket(ticketId: string, user: JwtPayload) {
   }
 
   if (user.role === "AGENT") {
+    assertNotLockedByEscalation(existing, user.role);
     await assertAgentTicketAccess(existing, user.userId);
+  } else if (user.role === "SUPERVISOR") {
+    assertNotLockedByEscalation(existing, user.role);
   }
 
   await prisma.ticket.update({
@@ -439,15 +557,18 @@ export async function closeTicket(ticketId: string, user: JwtPayload) {
       throw new AppError(404, "Ticket not found.");
     }
   } else if (user.role === "AGENT") {
+    assertNotLockedByEscalation(existing, user.role);
     await assertAgentTicketAccess(existing, user.userId);
+  } else if (user.role === "SUPERVISOR") {
+    assertNotLockedByEscalation(existing, user.role);
   }
 
   if (existing.status === "CLOSED") {
     throw new AppError(400, "Ticket is already closed.");
   }
 
-  return prisma.$transaction(async (tx) => {
-    const updated = await tx.ticket.update({
+  const updated = await prisma.$transaction(async (tx) => {
+    const ticket = await tx.ticket.update({
       where: { id: ticketId },
       data: { status: "CLOSED" },
       include: TICKET_INCLUDE,
@@ -463,6 +584,17 @@ export async function closeTicket(ticketId: string, user: JwtPayload) {
       },
     });
 
-    return updated;
+    return ticket;
   });
+
+  void emitWebhookEvent("ticket.closed", {
+    ticketId: updated.id,
+    ticketNumber: updated.ticketNumber,
+    title: updated.title,
+    userEmail: updated.creator.email,
+    userName: updated.creator.name,
+    closedByRole: user.role,
+  });
+
+  return updated;
 }

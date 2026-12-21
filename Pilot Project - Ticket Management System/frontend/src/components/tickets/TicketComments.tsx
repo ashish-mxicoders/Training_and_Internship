@@ -15,6 +15,7 @@ interface TicketCommentsProps {
   comments: TicketComment[];
   userRole: Role;
   isClosed?: boolean;
+  lockedMessage?: string | null;
   draftText?: string | null;
   onDraftConsumed?: () => void;
 }
@@ -24,6 +25,7 @@ export function TicketComments({
   comments,
   userRole,
   isClosed = false,
+  lockedMessage = null,
   draftText,
   onDraftConsumed,
 }: TicketCommentsProps) {
@@ -135,11 +137,11 @@ export function TicketComments({
         </div>
       )}
 
-      {/* Reply Composer (locked when ticket is CLOSED) */}
-      {isClosed ? (
+      {/* Reply Composer (locked when ticket is CLOSED or escalated above user role) */}
+      {isClosed || lockedMessage ? (
         <div className="flex items-center gap-2 rounded border border-border bg-muted/40 px-3.5 py-3 text-xs text-muted-foreground">
           <Lock className="h-3.5 w-3.5 shrink-0" />
-          <span>This ticket is closed. Replies are disabled.</span>
+          <span>{lockedMessage ?? "This ticket is closed. Replies are disabled."}</span>
         </div>
       ) : (
         <form

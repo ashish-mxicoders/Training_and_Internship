@@ -1,7 +1,7 @@
 import { prisma } from "../../config/prisma.js";
 import type { JwtPayload } from "../../middlewares/auth.middleware.js";
 import { AppError } from "../../utils/AppError.js";
-import { assertTicketReadAccess } from "../tickets/ticket.service.js";
+import { assertNotLockedByEscalation, assertTicketReadAccess } from "../tickets/ticket.service.js";
 import type { CreateCommentInput } from "./comment.schema.js";
 
 export async  function addComment(ticketId:string,
@@ -13,6 +13,8 @@ const ticket = await assertTicketReadAccess(ticketId,user);
 if (ticket.status === "CLOSED") {
       throw new AppError(400, "Cannot reply to a closed ticket.");
 }
+
+assertNotLockedByEscalation(ticket, user.role);
 
 //secuirty : customer internal note nhi dekh skta
 if(user.role === "USER" && input.isInternal){

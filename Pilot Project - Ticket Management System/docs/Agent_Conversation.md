@@ -396,3 +396,52 @@
   - `Pilot Project - Ticket Management System/frontend/src/components/tickets/AIPanel.tsx`, `TicketTable.tsx` — Added `"Retry AI Triage"` button for staff when `aiStatus !== "COMPLETED"` and clear `Failed`/`Skipped` labels in table.
   - `Pilot Project - Ticket Management System/frontend/src/components/tickets/AutoRefreshPending.tsx` — Added `MAX_POLL_ATTEMPTS = 15` cap and tab visibility check to prevent infinite refresh loops.
   - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #44.
+
+### 45. Slice 5 Part 2: Frontend Analytics Dashboard
+- **User Request:** Requested implementing Slice 5 Part 2 (Analytics Dashboard UI with Recharts).
+- **Files Created/Updated:**
+  - `Pilot Project - Ticket Management System/frontend/src/types/index.ts` — Added `AnalyticsRange` and `AnalyticsOverview` types.
+  - `Pilot Project - Ticket Management System/frontend/src/components/analytics/AnalyticsDashboard.tsx` — Built KPI cards, date range selector (`7d`, `30d`, `all`), Daily Ticket Trend `AreaChart`, AI Sentiment `PieChart`, Status & Department `BarChart`s, and Agent Workload table.
+  - `Pilot Project - Ticket Management System/frontend/src/app/(dashboard)/analytics/page.tsx` — Wired Server Component to fetch `/analytics/overview?range=...` for `SUPERVISOR` and `ADMIN`.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #45.
+
+### 46. Analytics Unassigned KPI & Clickable Drill-Down Filters
+- **User Request:** Requested replacing the `AI Triaged` KPI card with `Unassigned` count and making every KPI card, chart bar/slice/date point, and agent row on `/analytics` clickable to navigate to `/tickets` with matching filters.
+- **Files Updated:**
+  - `Pilot Project - Ticket Management System/backend/src/modules/analytics/analytics.service.ts` — Replaced `aiTriaged` with `unassigned` (`assigneeId: null`) and included `departmentId` in `byDepartment`.
+  - `Pilot Project - Ticket Management System/backend/src/modules/tickets/ticket.schema.ts`, `ticket.service.ts` — Added `assigneeId`, `unassigned`, `isEscalated`, `aiSentiment`, and `departmentId=NONE` query filters.
+  - `Pilot Project - Ticket Management System/frontend/src/app/(dashboard)/tickets/page.tsx`, `types/index.ts`, `components/analytics/AnalyticsDashboard.tsx` — Wired all drill-down query params and click handlers across KPI cards, Daily Trend AreaChart, Sentiment PieChart, Status/Department BarCharts, and Agent Workload rows.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #46.
+
+### 47. Manual Close Webhook, AI Auto-Assign & 48-Hour Auto-Close Worker
+- **User Request:** Requested firing webhook notifications on manual ticket close (`ticket.closed`) and implementing AI department-based least-busy agent auto-assignment + 48-hour stale `RESOLVED` ticket auto-close in the BullMQ worker.
+- **Files Updated:**
+  - `Pilot Project - Ticket Management System/backend/src/utils/webhook.ts` — Added `"ticket.closed"` to `WebhookEvent`.
+  - `Pilot Project - Ticket Management System/backend/src/modules/tickets/ticket.service.ts` — Emitted `ticket.closed` on manual `closeTicket` and `updateTicket` (`CLOSED` transition).
+  - `Pilot Project - Ticket Management System/backend/src/queues/ticket.worker.ts` — Added least-busy active `AGENT` auto-assignment in the matched department during AI triage, plus hourly `autoCloseStaleResolvedTickets()` for `RESOLVED` tickets with no comments for 48 hours (`ticket.auto_closed`).
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #47.
+
+### 48. Google OAuth2 (Login & Auto-Register) + Access/Refresh Token Rotation
+- **User Request:** Requested implementing Google OAuth login & registration with short-lived Access Token (`15m`) + rotating Refresh Token (`7d`), password-less user guards, and silent refresh in Next.js proxy.
+- **Files Updated:**
+  - `Pilot Project - Ticket Management System/backend/src/modules/auth/auth.service.ts`, `auth.controller.ts`, `auth.routes.ts` — Added `googleLoginOrRegister`, `buildGoogleAuthUrl`, `setAccountPassword`, `GET /api/auth/google`, `GET /api/auth/google/callback`, `POST /api/auth/refresh`, refresh token revocation on logout, and explicit `authProvider === "GOOGLE" || !passwordHash` check on local login.
+  - `Pilot Project - Ticket Management System/frontend/src/actions/auth.action.ts`, `frontend/src/proxy.ts` — Persisted both `token` (`15m`) and `refreshToken` (`7d`) cookies, revoked refresh token on logout, and added silent token refresh inside `proxy.ts` when access token expires.
+  - `Pilot Project - Ticket Management System/frontend/src/app/(auth)/login/page.tsx`, `register/page.tsx` — Added `"Continue with Google"` button and `?error=` query parameter display on `/login`.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #48.
+
+### 49. Profile Avatar Fix & Account Settings (`/settings` — Name & Password Management)
+- **User Request:** Requested displaying Google profile pictures in TopNav Avatar, adding a Settings option in the profile dropdown, and building `/settings` so users can update their name and optionally set/change their password (enabling `BOTH` local + Google login for Google-only users without requiring a current password).
+- **Files Created/Updated:**
+  - `Pilot Project - Ticket Management System/backend/src/modules/auth/auth.schema.ts`, `auth.service.ts`, `auth.controller.ts`, `auth.routes.ts` — Added `PATCH /api/auth/profile`, `POST /api/auth/password`, and `hasPassword` flag on `/auth/me`.
+  - `Pilot Project - Ticket Management System/frontend/src/types/index.ts`, `actions/auth.action.ts` — Added `hasPassword`, `avatarUrl`, `authProvider`, `updateProfileAction`, and `updatePasswordAction`.
+  - `Pilot Project - Ticket Management System/frontend/src/components/layout/TopNav.tsx` — Added `<AvatarImage>` with `referrerPolicy="no-referrer"` and `"Settings"` menu item linking to `/settings`.
+  - `Pilot Project - Ticket Management System/frontend/src/components/settings/SettingsView.tsx`, `frontend/src/app/(dashboard)/settings/page.tsx` — Built Account Settings page for updating name and setting/changing password.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #49.
+
+### 50. Hide Escalation from Customers & Strict Role Escalation Lock/De-escalation
+- **User Request:** Requested hiding escalation badges from `USER` on ticket detail/list views, locking `AGENT` edits once escalated to `SUPERVISOR` (until reassigned back to an agent), locking `SUPERVISOR` edits once escalated to `ADMIN` (until reassigned back to a supervisor/agent), and providing steps to access the app on mobile.
+- **Files Updated:**
+  - `Pilot Project - Ticket Management System/backend/src/modules/tickets/ticket.service.ts` — Added `isTicketLockedByEscalation()` & `assertNotLockedByEscalation()`, masked `isEscalated`/`escalatedToRole` for `USER` in list/detail responses, guarded update/close/delete/escalate against locked roles, and auto-de-escalated / lowered lock when reassigned to an `AGENT` or `SUPERVISOR`.
+  - `Pilot Project - Ticket Management System/backend/src/modules/comments/comment.service.ts` — Blocked replies/comments from roles locked by escalation.
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/TicketComments.tsx`, `TicketDetailView.tsx`, `TicketBoard.tsx` — Hid escalation badge from `USER`, disabled selects/drag/buttons and showed lock notice for roles locked below `escalatedToRole`.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #50.

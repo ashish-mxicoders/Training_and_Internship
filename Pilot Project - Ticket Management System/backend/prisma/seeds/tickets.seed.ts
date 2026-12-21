@@ -1,241 +1,302 @@
 import { prisma } from "../../src/config/prisma.js";
-import { AuditAction, Priority, TicketStatus } from "../../src/generated/prisma/client.js";
+import {
+  AiStatus,
+  AuditAction,
+  Priority,
+  Role,
+  Sentiment,
+  TicketStatus,
+} from "../../src/generated/prisma/client.js";
 
-function daysAgo(days: number, hoursOffset = 0): Date {
-  const d = new Date();
-  d.setDate(d.getDate() - days);
-  d.setHours(d.getHours() - hoursOffset);
-  return d;
+const SAMPLE_TOPICS = [
+  {
+    title: "Production checkout returning 502 Bad Gateway",
+    description: "Customers in EU region see 502 errors during Stripe checkout since 09:30 UTC.",
+    dept: "DevOps & Infrastructure",
+  },
+  {
+    title: "Double charge on annual Pro subscription",
+    description: "Card ending in 4242 was charged twice for invoice #INV-8821. Need an immediate refund.",
+    dept: "Billing & Payments",
+  },
+  {
+    title: "SSO SAML login redirects to 404 callback",
+    description: "After Okta authentication, users land on /auth/callback/404 instead of the dashboard.",
+    dept: "Integrations & SSO",
+  },
+  {
+    title: "App crashes when uploading large PNG attachments",
+    description: "Uploading screenshots larger than 4MB freezes Chrome and crashes the ticket modal.",
+    dept: "Technical Support",
+  },
+  {
+    title: "Webhook deliveries timing out after 5 seconds",
+    description: "Our endpoint receives duplicate retries because PilotDesk times out early.",
+    dept: "API & Webhooks",
+  },
+  {
+    title: "Need 2FA reset for locked admin account",
+    description: "Lost authenticator device and backup codes; unable to access workspace settings.",
+    dept: "Account & Access",
+  },
+  {
+    title: "CSV export missing custom date range rows",
+    description: "Exporting analytics for last 30 days only downloads the first 10 records.",
+    dept: "Data & Analytics",
+  },
+  {
+    title: "iOS app push notifications delayed by 20 minutes",
+    description: "Urgent ticket alerts on iOS 18 arrive long after desktop notifications.",
+    dept: "Mobile Apps (iOS/Android)",
+  },
+  {
+    title: "Request SOC2 Type II compliance report",
+    description: "Our infosec team needs the latest SOC2 attestation before annual renewal.",
+    dept: "Security & Compliance",
+  },
+  {
+    title: "Enterprise workspace migration from Zendesk",
+    description: "Need help importing 12,000 historical tickets and mapping custom fields.",
+    dept: "Enterprise Onboarding",
+  },
+  {
+    title: "GDPR data erasure request for former employee",
+    description: "Please anonymize personal records associated with user ID usr_9921.",
+    dept: "Legal & Privacy",
+  },
+  {
+    title: "Question about annual team seat discounting",
+    description: "We are scaling from 15 to 40 agents next quarter. Do you offer volume tiers?",
+    dept: "General Inquiry",
+  },
+];
+
+const STATUSES: TicketStatus[] = [
+  TicketStatus.OPEN,
+  TicketStatus.IN_PROGRESS,
+  TicketStatus.WAITING_ON_CUSTOMER,
+  TicketStatus.RESOLVED,
+  TicketStatus.CLOSED,
+];
+
+const PRIORITIES: Priority[] = [
+  Priority.LOW,
+  Priority.MEDIUM,
+  Priority.HIGH,
+  Priority.URGENT,
+];
+
+const SENTIMENTS: Sentiment[] = [
+  Sentiment.POSITIVE,
+  Sentiment.NEUTRAL,
+  Sentiment.NEGATIVE,
+  Sentiment.ANGRY,
+];
+
+function hoursAgo(hours: number): Date {
+  return new Date(Date.now() - hours * 60 * 60 * 1000);
 }
 
 export async function seedTickets() {
-  const existingCount = await prisma.ticket.count();
-  if (existingCount > 0) {
-    console.log(`⏭️  ${existingCount} tickets already exist, skipping ticket seed.`);
-    return;
+  const [users, departments] = await Promise.all([
+    prisma.user.findMany({ where: { isActive: true } }),
+    prisma.department.findMany(),
+  ]);
+
+  const customers = users.filter((u) => u.role === Role.USER);
+  const agents = users.filter((u) => u.role === Role.AGENT);
+  const supervisors = users.filter((u) => u.role === Role.SUPERVISOR);
+  const admins = users.filter((u) => u.role === Role.ADMIN);
+  const deptByName = new Map(departments.map((d) => [d.name, d.id]));
+
+  if (customers.length === 0 || agents.length === 0) {
+    throw new Error("Run users seed before tickets seed.");
   }
 
-  const allUsers = await prisma.user.findMany({ select: { id: true, email: true } });
-  const allDepts = await prisma.department.findMany({ select: { id: true, name: true } });
+  for (let i = 0; i < 100; i++) {
+    const topic = SAMPLE_TOPICS[i % SAMPLE_TOPICS.length]!;
+    const creator = customers[i % customers.length]!;
+    const status = STATUSES[i % STATUSES.length]!;
+    const priority = PRIORITIES[(i * 3) % PRIORITIES.length]!;
 
-  const userByEmail = new Map(allUsers.map((u) => [u.email, u.id]));
-  const deptByName = new Map(allDepts.map((d) => [d.name, d.id]));
+    // Spread createdAt across last 30 days so Analytics trend charts look rich
+    const daysBack = i % 30;
+    const createdAt = hoursAgo(daysBack * 24 + (i % 18) + 2);
+    const updatedAt = hoursAgo(Math.max(1, daysBack * 24 - 1));
 
-  const c1 = userByEmail.get("user@pilot.com")!;
-  const c2 = userByEmail.get("ananya@acme.io")!;
-  const c3 = userByEmail.get("vikram@startup.in")!;
+    // Edge cases:
+    // - Every 10th ticket has no department (Unassigned department)
+    const departmentId =
+      i % 10 === 9 ? null : (deptByName.get(topic.dept) ?? departments[i % departments.length]!.id);
 
-  const aTech = userByEmail.get("agent@pilot.com") ?? null;
-  const aBilling = userByEmail.get("karan.billing@pilot.com") ?? null;
-  const aDevops = userByEmail.get("neha.devops@pilot.com") ?? null;
-  const supervisor = userByEmail.get("supervisor@pilot.com") ?? c1;
+    // - Every 6th ticket is unassigned (no assigneeId)
+    const matchingAgents = departmentId
+      ? agents.filter((a) => a.departmentId === departmentId)
+      : [];
+    const pool = matchingAgents.length > 0 ? matchingAgents : agents;
+    const assignee = i % 6 === 5 ? null : pool[i % pool.length]!;
 
-  const seedData = [
-    {
-      title: "Production checkout returning 502 Bad Gateway",
-      description:
-        "All Stripe webhook callbacks are failing with 502 since 09:30 AM IST. Customers are being charged without order confirmation.",
-      status: TicketStatus.OPEN,
-      priority: Priority.URGENT,
-      creatorId: c2,
-      assigneeId: null,
-      departmentId: deptByName.get("DevOps & Infrastructure") ?? null,
-      createdAt: daysAgo(0, 1),
-      comments: [
-        { authorId: c2, body: "This is blocking all live orders—please escalate immediately!", isInternal: false },
-      ],
-    },
-    {
-      title: "Unable to export monthly invoice PDF",
-      description:
-        "Clicking Download PDF on the Billing page returns a 500 error for November invoices.",
-      status: TicketStatus.IN_PROGRESS,
-      priority: Priority.HIGH,
-      creatorId: c1,
-      assigneeId: aBilling,
-      departmentId: deptByName.get("Billing & Payments") ?? null,
-      createdAt: daysAgo(0, 3),
-      comments: [
-        { authorId: aBilling!, body: "Hi, I am checking the invoice PDF worker logs now.", isInternal: false },
-        { authorId: aBilling!, body: "Puppeteer memory limit hit on large invoices; bumping limit.", isInternal: true },
-      ],
-    },
-    {
-      title: "Double charge on annual Pro subscription",
-      description:
-        "My corporate card was billed twice for invoice #INV-2049. Need refund for the duplicate transaction.",
-      status: TicketStatus.OPEN,
-      priority: Priority.URGENT,
-      creatorId: c3,
-      assigneeId: null,
-      departmentId: deptByName.get("Billing & Payments") ?? null,
-      createdAt: daysAgo(0, 5),
-      comments: [],
-    },
-    {
-      title: "App crashes when uploading large PNG attachments",
-      description:
-        "Uploading screenshots over 4MB freezes the Chrome browser tab completely.",
-      status: TicketStatus.IN_PROGRESS,
-      priority: Priority.HIGH,
-      creatorId: c1,
-      assigneeId: aTech,
-      departmentId: deptByName.get("Technical Support") ?? null,
-      createdAt: daysAgo(1, 2),
-      comments: [
-        { authorId: aTech!, body: "Reproduced on Chrome 131. Checking client-side compression.", isInternal: false },
-        { authorId: supervisor, body: "Keep priority HIGH until hotfix is deployed.", isInternal: true },
-      ],
-    },
-    {
-      title: "SSO SAML login redirects to 404 callback",
-      description:
-        "Configured Okta SAML metadata, but clicking Sign in with SSO lands on /auth/saml/callback 404.",
-      status: TicketStatus.WAITING_ON_CUSTOMER,
-      priority: Priority.HIGH,
-      creatorId: c2,
-      assigneeId: aTech,
-      departmentId: deptByName.get("Account & Access") ?? null,
-      createdAt: daysAgo(1, 6),
-      comments: [
-        { authorId: aTech!, body: "Could you share your ACS URL configured in Okta?", isInternal: false },
-      ],
-    },
-    {
-      title: "Need Agent role access for 2 new support hires",
-      description:
-        "Please upgrade accounts for rhea@acme.io and dev@acme.io from USER to AGENT under Technical Support.",
-      status: TicketStatus.OPEN,
-      priority: Priority.MEDIUM,
-      creatorId: c2,
-      assigneeId: null,
-      departmentId: deptByName.get("Account & Access") ?? null,
-      createdAt: daysAgo(2, 1),
-      comments: [],
-    },
-    {
-      title: "Docker container healthcheck flaky on staging",
-      description:
-        "Redis container intermittently marks unhealthy during bulk seed runs on staging CI.",
-      status: TicketStatus.IN_PROGRESS,
-      priority: Priority.MEDIUM,
-      creatorId: c3,
-      assigneeId: aDevops,
-      departmentId: deptByName.get("DevOps & Infrastructure") ?? null,
-      createdAt: daysAgo(3, 4),
-      comments: [
-        { authorId: aDevops!, body: "Increasing healthcheck timeout from 5s to 10s in compose.", isInternal: true },
-      ],
-    },
-    {
-      title: "API rate limit headers missing on 429 responses",
-      description:
-        "When our integration hits rate limits, Retry-After header is not returned in the response.",
-      status: TicketStatus.RESOLVED,
-      priority: Priority.MEDIUM,
-      creatorId: c3,
-      assigneeId: aTech,
-      departmentId: deptByName.get("Technical Support") ?? null,
-      createdAt: daysAgo(4, 2),
-      comments: [
-        { authorId: aTech!, body: "Enabled standardHeaders: true on express-rate-limit. Please verify!", isInternal: false },
-      ],
-    },
-    {
-      title: "How to export ticket audit logs as CSV?",
-      description:
-        "Our compliance team needs monthly CSV exports of ticket status changes.",
-      status: TicketStatus.WAITING_ON_CUSTOMER,
-      priority: Priority.LOW,
-      creatorId: c1,
-      assigneeId: aTech,
-      departmentId: deptByName.get("General Inquiry") ?? null,
-      createdAt: daysAgo(5, 3),
-      comments: [
-        { authorId: aTech!, body: "CSV export is planned for Q1; would JSON API access work for now?", isInternal: false },
-      ],
-    },
-    {
-      title: "Dark mode contrast looks great on dashboard",
-      description:
-        "Just sharing positive feedback on the updated theme and compact table layout!",
-      status: TicketStatus.CLOSED,
-      priority: Priority.LOW,
-      creatorId: c1,
-      assigneeId: aTech,
-      departmentId: deptByName.get("General Inquiry") ?? null,
-      createdAt: daysAgo(7, 0),
-      comments: [
-        { authorId: aTech!, body: "Thank you for the kind feedback! Closing this ticket.", isInternal: false },
-      ],
-    },
-  ];
+    // - AI Status mix: 88 COMPLETED, 4 PENDING, 5 FAILED, 3 SKIPPED
+    let aiStatus: AiStatus = AiStatus.COMPLETED;
+    if (i >= 96) aiStatus = AiStatus.PENDING;
+    else if (i >= 91) aiStatus = AiStatus.FAILED;
+    else if (i >= 88) aiStatus = AiStatus.SKIPPED;
 
-  for (const item of seedData) {
+    const aiSentiment =
+      aiStatus === AiStatus.COMPLETED ? SENTIMENTS[i % SENTIMENTS.length]! : null;
+
+    const aiReasoning =
+      aiStatus === AiStatus.COMPLETED
+        ? `Classified as ${priority} priority with ${aiSentiment} customer tone based on "${topic.title}".`
+        : null;
+
+    const aiSummary =
+      aiStatus === AiStatus.COMPLETED && i % 3 === 0
+        ? `- Customer reported: ${topic.title}\n- Assigned team: ${topic.dept}\n- Current status: ${status}`
+        : null;
+
+    // - Escalations: 12% escalated to SUPERVISOR, 6% escalated to ADMIN
+    let isEscalated = false;
+    let escalatedToRole: Role | null = null;
+    if (i % 17 === 0) {
+      isEscalated = true;
+      escalatedToRole = Role.ADMIN;
+    } else if (i % 9 === 0) {
+      isEscalated = true;
+      escalatedToRole = Role.SUPERVISOR;
+    }
+
+    // - Soft delete edge cases:
+    //   2 tickets hidden only by user (userDeletedAt set, still visible to staff)
+    //   2 tickets globally deleted by staff (deletedAt set)
+    const userDeletedAt = i === 14 || i === 37 ? hoursAgo(12) : null;
+    const deletedAt = i === 55 || i === 77 ? hoursAgo(6) : null;
+
     const ticket = await prisma.ticket.create({
       data: {
-        title: item.title,
-        description: item.description,
-        status: item.status,
-        priority: item.priority,
-        creatorId: item.creatorId,
-        assigneeId: item.assigneeId,
-        departmentId: item.departmentId,
-        createdAt: item.createdAt,
+        title: `${topic.title} (#${i + 1})`,
+        description: `${topic.description}\n\nEnvironment: Production | Ticket Batch Ref: SEED-${i + 1}`,
+        status,
+        priority,
+        creatorId: creator.id,
+        assigneeId: assignee?.id ?? null,
+        departmentId,
+        isEscalated,
+        escalatedToRole,
+        aiStatus,
+        aiSentiment,
+        aiReasoning,
+        aiSummary,
+        userDeletedAt,
+        deletedAt,
+        createdAt,
+        updatedAt,
       },
     });
 
-    // Har ticket pe initial TICKET_CREATED audit log + status/assignee logs
-    await prisma.auditLog.create({
-      data: {
+    // Comments: multi-turn public + internal notes on 75% of tickets
+    if (i % 4 !== 0) {
+      const responder = assignee ?? agents[0]!;
+      await prisma.comment.create({
+        data: {
+          body: `Hi ${creator.name}, thanks for reporting this. We are investigating "${topic.title}".`,
+          isInternal: false,
+          ticketId: ticket.id,
+          authorId: responder.id,
+          createdAt: new Date(createdAt.getTime() + 20 * 60 * 1000),
+        },
+      });
+
+      await prisma.comment.create({
+        data: {
+          body: `Internal note: Checked service logs for batch SEED-${i + 1}; reproducing locally.`,
+          isInternal: true,
+          ticketId: ticket.id,
+          authorId: responder.id,
+          createdAt: new Date(createdAt.getTime() + 35 * 60 * 1000),
+        },
+      });
+
+      if (i % 2 === 0) {
+        await prisma.comment.create({
+          data: {
+            body: "Thank you for the quick update! Please let me know once it is fixed.",
+            isInternal: false,
+            ticketId: ticket.id,
+            authorId: creator.id,
+            createdAt: new Date(createdAt.getTime() + 50 * 60 * 1000),
+          },
+        });
+      }
+    }
+
+    // Audit logs: TICKET_CREATED + relevant lifecycle events
+    const auditLogs: {
+      action: AuditAction;
+      oldValue: string | null;
+      newValue: string | null;
+      actorId: string;
+      createdAt: Date;
+    }[] = [
+      {
         action: AuditAction.TICKET_CREATED,
         oldValue: null,
         newValue: TicketStatus.OPEN,
-        ticketId: ticket.id,
-        actorId: item.creatorId,
-        createdAt: item.createdAt,
+        actorId: creator.id,
+        createdAt,
       },
+    ];
+
+    if (aiStatus === AiStatus.COMPLETED && aiSentiment) {
+      auditLogs.push({
+        action: AuditAction.AI_TRIAGED,
+        oldValue: Priority.MEDIUM,
+        newValue: `${priority} | ${aiSentiment}`,
+        actorId: creator.id,
+        createdAt: new Date(createdAt.getTime() + 2 * 60 * 1000),
+      });
+    }
+
+    if (assignee) {
+      auditLogs.push({
+        action: AuditAction.ASSIGNED,
+        oldValue: "Unassigned",
+        newValue: assignee.id,
+        actorId: supervisors[0]?.id ?? assignee.id,
+        createdAt: new Date(createdAt.getTime() + 10 * 60 * 1000),
+      });
+    }
+
+    if (status !== TicketStatus.OPEN) {
+      auditLogs.push({
+        action: AuditAction.STATUS_CHANGED,
+        oldValue: TicketStatus.OPEN,
+        newValue: status,
+        actorId: assignee?.id ?? supervisors[0]?.id ?? admins[0]!.id,
+        createdAt: new Date(createdAt.getTime() + 45 * 60 * 1000),
+      });
+    }
+
+    if (isEscalated && escalatedToRole) {
+      auditLogs.push({
+        action: AuditAction.ESCALATED,
+        oldValue: "NONE",
+        newValue: escalatedToRole,
+        actorId:
+          escalatedToRole === Role.ADMIN
+            ? (supervisors[0]?.id ?? admins[0]!.id)
+            : (assignee?.id ?? agents[0]!.id),
+        createdAt: new Date(createdAt.getTime() + 60 * 60 * 1000),
+      });
+    }
+
+    await prisma.auditLog.createMany({
+      data: auditLogs.map((log) => ({
+        ...log,
+        ticketId: ticket.id,
+      })),
     });
-
-    if (item.assigneeId) {
-      await prisma.auditLog.create({
-        data: {
-          action: AuditAction.ASSIGNED,
-          oldValue: "Unassigned",
-          newValue: item.assigneeId,
-          ticketId: ticket.id,
-          actorId: supervisor,
-          createdAt: new Date(item.createdAt.getTime() + 10 * 60 * 1000),
-        },
-      });
-    }
-
-    if (item.status !== TicketStatus.OPEN) {
-      await prisma.auditLog.create({
-        data: {
-          action: AuditAction.STATUS_CHANGED,
-          oldValue: TicketStatus.OPEN,
-          newValue: item.status,
-          ticketId: ticket.id,
-          actorId: item.assigneeId ?? supervisor,
-          createdAt: new Date(item.createdAt.getTime() + 20 * 60 * 1000),
-        },
-      });
-    }
-
-    for (const c of item.comments) {
-      if (!c.authorId) continue;
-      await prisma.comment.create({
-        data: {
-          body: c.body,
-          isInternal: c.isInternal,
-          ticketId: ticket.id,
-          authorId: c.authorId,
-          createdAt: new Date(item.createdAt.getTime() + 30 * 60 * 1000),
-        },
-      });
-    }
   }
 
-  console.log(`✅ Seeded ${seedData.length} tickets with comments & audit logs`);
+  console.log("✅ Seeded 100 tickets with comments, escalations, soft-deletes & audit logs");
 }
