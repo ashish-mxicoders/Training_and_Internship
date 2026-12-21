@@ -12,6 +12,12 @@ datasource db {
   provider = "postgresql"
 }
 
+enum AuthProvider {
+  LOCAL
+  GOOGLE
+  BOTH
+}
+
 enum Role {
   USER
   AGENT
@@ -48,28 +54,45 @@ model Department {
 }
 
 model User {
-  id           String      @id @default(uuid())
+  id           String       @id @default(uuid())
   name         String
-  email        String      @unique
-  passwordHash String
-  role         Role        @default(USER)
-  isActive     Boolean     @default(true)
+  email        String       @unique
+  passwordHash String?
+  googleId     String?      @unique
+  avatarUrl    String?
+  authProvider AuthProvider @default(LOCAL)
+  role         Role         @default(USER)
+  isActive     Boolean      @default(true)
   // Optional (?) rakha hai taaki purane users bina DB reset ke migrate ho sakein!
   departmentId String?
-  department   Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
-  createdAt    DateTime    @default(now())
-  updatedAt    DateTime    @updatedAt
+  department   Department?  @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
 
   // Ek hi User table se 2 relations hain (Creator vs Assignee) -> Prisma me explicit naam dena zaroori hai
   createdTickets  Ticket[] @relation("TicketCreator")
   assignedTickets Ticket[] @relation("TicketAssignee")
 
-  comments  Comment[]
-  auditLogs AuditLog[]
+  comments      Comment[]
+  auditLogs     AuditLog[]
+  refreshTokens RefreshToken[]
 
   @@index([role])
   @@index([departmentId])
   @@map("users")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid())
+  tokenHash String    @unique
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@map("refresh_tokens")
 }
 
 model Ticket {

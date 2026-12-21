@@ -10,13 +10,14 @@ import {
   Moon,
   Plus,
   Search,
+  Settings,
   Sun,
   TicketCheck,
   X,
 } from "lucide-react";
 import { logoutAction } from "@/actions/auth.action";
 import { useAuthStore } from "@/store/useAuthStore";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -176,6 +177,13 @@ export function TopNav({ user, onMobileMenuOpen, onCreateClick }: TopNavProps) {
               aria-label="User menu"
             >
               <Avatar className="h-6 w-6">
+                {user?.avatarUrl && (
+                  <AvatarImage
+                    src={user.avatarUrl}
+                    alt={user.name}
+                    referrerPolicy="no-referrer"
+                  />
+                )}
                 <AvatarFallback className="bg-primary/15 text-[11px] font-semibold text-primary">
                   {initials}
                 </AvatarFallback>
@@ -206,6 +214,12 @@ export function TopNav({ user, onMobileMenuOpen, onCreateClick }: TopNavProps) {
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
+            <DropdownMenuItem asChild className="cursor-pointer text-xs">
+              <Link href="/settings">
+                <Settings className="mr-2 h-3.5 w-3.5" />
+                Settings
+              </Link>
+            </DropdownMenuItem>
             <DropdownMenuItem
               variant="destructive"
               onClick={handleLogout}

@@ -6,6 +6,9 @@ export interface User{
     email:string;
     role:Role;
     isActive?:boolean;
+    authProvider?: "LOCAL" | "GOOGLE" | "BOTH";
+    avatarUrl?: string | null;
+    hasPassword?: boolean;
     departmentId?:string|null;
     department?: { id: string; name: string } | null;
     createdAt?:string;

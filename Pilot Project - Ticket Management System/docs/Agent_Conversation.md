@@ -420,3 +420,28 @@
   - `Pilot Project - Ticket Management System/backend/src/modules/tickets/ticket.service.ts` — Emitted `ticket.closed` on manual `closeTicket` and `updateTicket` (`CLOSED` transition).
   - `Pilot Project - Ticket Management System/backend/src/queues/ticket.worker.ts` — Added least-busy active `AGENT` auto-assignment in the matched department during AI triage, plus hourly `autoCloseStaleResolvedTickets()` for `RESOLVED` tickets with no comments for 48 hours (`ticket.auto_closed`).
   - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #47.
+
+### 48. Google OAuth2 (Login & Auto-Register) + Access/Refresh Token Rotation
+- **User Request:** Requested implementing Google OAuth login & registration with short-lived Access Token (`15m`) + rotating Refresh Token (`7d`), password-less user guards, and silent refresh in Next.js proxy.
+- **Files Updated:**
+  - `Pilot Project - Ticket Management System/backend/src/modules/auth/auth.service.ts`, `auth.controller.ts`, `auth.routes.ts` — Added `googleLoginOrRegister`, `buildGoogleAuthUrl`, `setAccountPassword`, `GET /api/auth/google`, `GET /api/auth/google/callback`, `POST /api/auth/refresh`, refresh token revocation on logout, and explicit `authProvider === "GOOGLE" || !passwordHash` check on local login.
+  - `Pilot Project - Ticket Management System/frontend/src/actions/auth.action.ts`, `frontend/src/proxy.ts` — Persisted both `token` (`15m`) and `refreshToken` (`7d`) cookies, revoked refresh token on logout, and added silent token refresh inside `proxy.ts` when access token expires.
+  - `Pilot Project - Ticket Management System/frontend/src/app/(auth)/login/page.tsx`, `register/page.tsx` — Added `"Continue with Google"` button and `?error=` query parameter display on `/login`.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #48.
+
+### 49. Profile Avatar Fix & Account Settings (`/settings` — Name & Password Management)
+- **User Request:** Requested displaying Google profile pictures in TopNav Avatar, adding a Settings option in the profile dropdown, and building `/settings` so users can update their name and optionally set/change their password (enabling `BOTH` local + Google login for Google-only users without requiring a current password).
+- **Files Created/Updated:**
+  - `Pilot Project - Ticket Management System/backend/src/modules/auth/auth.schema.ts`, `auth.service.ts`, `auth.controller.ts`, `auth.routes.ts` — Added `PATCH /api/auth/profile`, `POST /api/auth/password`, and `hasPassword` flag on `/auth/me`.
+  - `Pilot Project - Ticket Management System/frontend/src/types/index.ts`, `actions/auth.action.ts` — Added `hasPassword`, `avatarUrl`, `authProvider`, `updateProfileAction`, and `updatePasswordAction`.
+  - `Pilot Project - Ticket Management System/frontend/src/components/layout/TopNav.tsx` — Added `<AvatarImage>` with `referrerPolicy="no-referrer"` and `"Settings"` menu item linking to `/settings`.
+  - `Pilot Project - Ticket Management System/frontend/src/components/settings/SettingsView.tsx`, `frontend/src/app/(dashboard)/settings/page.tsx` — Built Account Settings page for updating name and setting/changing password.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #49.
+
+### 50. Hide Escalation from Customers & Strict Role Escalation Lock/De-escalation
+- **User Request:** Requested hiding escalation badges from `USER` on ticket detail/list views, locking `AGENT` edits once escalated to `SUPERVISOR` (until reassigned back to an agent), locking `SUPERVISOR` edits once escalated to `ADMIN` (until reassigned back to a supervisor/agent), and providing steps to access the app on mobile.
+- **Files Updated:**
+  - `Pilot Project - Ticket Management System/backend/src/modules/tickets/ticket.service.ts` — Added `isTicketLockedByEscalation()` & `assertNotLockedByEscalation()`, masked `isEscalated`/`escalatedToRole` for `USER` in list/detail responses, guarded update/close/delete/escalate against locked roles, and auto-de-escalated / lowered lock when reassigned to an `AGENT` or `SUPERVISOR`.
+  - `Pilot Project - Ticket Management System/backend/src/modules/comments/comment.service.ts` — Blocked replies/comments from roles locked by escalation.
+  - `Pilot Project - Ticket Management System/frontend/src/components/tickets/TicketComments.tsx`, `TicketDetailView.tsx`, `TicketBoard.tsx` — Hid escalation badge from `USER`, disabled selects/drag/buttons and showed lock notice for roles locked below `escalatedToRole`.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #50.

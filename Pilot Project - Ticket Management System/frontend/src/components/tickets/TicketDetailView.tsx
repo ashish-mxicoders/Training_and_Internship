@@ -122,6 +122,14 @@ export function TicketDetailView({
   const isStaff = userRole !== "USER";
   const isLeadOrAdmin = userRole === "SUPERVISOR" || userRole === "ADMIN";
   const isClosed = ticket.status === "CLOSED";
+  const isEscalationLocked =
+    (userRole === "AGENT" &&
+      (ticket.escalatedToRole === "SUPERVISOR" || ticket.escalatedToRole === "ADMIN")) ||
+    (userRole === "SUPERVISOR" && ticket.escalatedToRole === "ADMIN");
+  const isEditLocked = isClosed || isEscalationLocked;
+  const escalationLockMsg = isEscalationLocked
+    ? `Escalated to ${ticket.escalatedToRole} — locked until reassigned back.`
+    : null;
   const [isUpdating, setIsUpdating] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
   const [isEscalating, setIsEscalating] = useState(false);
@@ -130,7 +138,7 @@ export function TicketDetailView({
   const [isSummarizing, setIsSummarizing] = useState(false);
 
   const canEscalate =
-    !isClosed &&
+    !isEditLocked &&
     ((userRole === "AGENT" && !ticket.escalatedToRole) ||
       (userRole === "SUPERVISOR" && ticket.escalatedToRole !== "ADMIN"));
   const escalateLabel =
@@ -392,6 +400,7 @@ export function TicketDetailView({
                   comments={ticket.comments}
                   userRole={userRole}
                   isClosed={isClosed}
+                  lockedMessage={isClosed ? null : escalationLockMsg}
                   draftText={draftText}
                   onDraftConsumed={() => setDraftText(null)}
                 />
@@ -424,7 +433,7 @@ export function TicketDetailView({
                 {isStaff ? (
                   <Select
                     value={ticket.status}
-                    disabled={isUpdating || isClosed}
+                    disabled={isUpdating || isEditLocked}
                     onValueChange={(v) =>
                       handleFieldUpdate({ status: v as TicketStatus })
                     }
@@ -456,7 +465,7 @@ export function TicketDetailView({
                     </Label>
                     <Select
                       value={ticket.priority}
-                      disabled={isUpdating || isClosed}
+                      disabled={isUpdating || isEditLocked}
                       onValueChange={(v) =>
                         handleFieldUpdate({ priority: v as Priority })
                       }
@@ -477,7 +486,7 @@ export function TicketDetailView({
                     </Label>
                     <Select
                       value={ticket.assigneeId ?? "UNASSIGNED"}
-                      disabled={isUpdating || isClosed}
+                      disabled={isUpdating || isEditLocked}
                       onValueChange={(v) =>
                         handleFieldUpdate({
                           assigneeId: v === "UNASSIGNED" ? null : v,
@@ -512,7 +521,7 @@ export function TicketDetailView({
                 {isLeadOrAdmin ? (
                   <Select
                     value={ticket.departmentId ?? "NONE"}
-                    disabled={isUpdating || isClosed}
+                    disabled={isUpdating || isEditLocked}
                     onValueChange={(v) =>
                       handleFieldUpdate({
                         departmentId: v === "NONE" ? null : v,
@@ -567,7 +576,7 @@ export function TicketDetailView({
                 </div>
               </div>
 
-              {(isClosed || ticket.isEscalated || canEscalate) && (
+              {(isClosed || isEscalationLocked || (isStaff && ticket.isEscalated) || canEscalate) && (
                 <div className="mt-4 flex flex-col gap-2 border-t border-border pt-3">
                   {isClosed && (
                     <div className="flex items-center gap-1.5 rounded bg-muted/50 px-2.5 py-1.5 text-[11px] text-muted-foreground">
@@ -575,7 +584,13 @@ export function TicketDetailView({
                       <span>Closed — updates &amp; replies locked.</span>
                     </div>
                   )}
-                  {ticket.isEscalated && (
+                  {isEscalationLocked && !isClosed && (
+                    <div className="flex items-center gap-1.5 rounded border border-destructive/20 bg-destructive/5 px-2.5 py-1.5 text-[11px] text-destructive">
+                      <Lock className="h-3 w-3 shrink-0" />
+                      <span>{escalationLockMsg}</span>
+                    </div>
+                  )}
+                  {isStaff && ticket.isEscalated && (
                     <div className="flex items-center justify-between text-[11px] text-muted-foreground">
                       <span>Escalation</span>
                       <EscalatedBadge toRole={ticket.escalatedToRole} />
@@ -601,9 +616,10 @@ export function TicketDetailView({
                 </div>
               )}
 
-              <div className="mt-4 space-y-2 border-t border-border pt-3">
-                {!isClosed && (
-                  <AlertDialog>
+              {!isEscalationLocked && (
+                <div className="mt-4 space-y-2 border-t border-border pt-3">
+                  {!isClosed && (
+                    <AlertDialog>
                     <AlertDialogTrigger asChild>
                       <Button
                         type="button"
@@ -678,6 +694,7 @@ export function TicketDetailView({
                   </Button>
                 )}
               </div>
+              )}
             </CardContent>
           </Card>
 
