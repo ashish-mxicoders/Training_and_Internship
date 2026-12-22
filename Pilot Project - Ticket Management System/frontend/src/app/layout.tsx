@@ -20,7 +20,11 @@ export const metadata: Metadata = {
     "Task Management System | Automated Customer Support Ticket Routing with Sentiment Analysis, or Internal Document Knowledge Base with RAG capabilities",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   return (
     <html
       lang="en"
