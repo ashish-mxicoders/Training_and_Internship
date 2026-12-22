@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { canAccessPath, getHomeRoute } from "@/lib/routes";
 import type { Role } from "@/types";
 
-const PUBLIC_PATHS = ["/login", "/register"];
+const PUBLIC_PATHS = ["/login", "/register", "/auth/callback"];
 const API_URL = process.env.API_INTERNAL_URL ?? "http://localhost:5000/api";
 
 interface DecodedToken {
@@ -30,8 +30,21 @@ function isTokenExpired(decoded: DecodedToken | null): boolean {
 export async function proxy(req: NextRequest) {
   let token = req.cookies.get("token")?.value;
   const refreshToken = req.cookies.get("refreshToken")?.value;
-  const { pathname } = req.nextUrl;
+  const { pathname, searchParams } = req.nextUrl;
   const isPublicPath = PUBLIC_PATHS.some((path) => pathname.startsWith(path));
+
+  // Allow /auth/callback unconditionally (cross-domain OAuth exchange sets cookies there)
+  if (pathname.startsWith("/auth/callback")) {
+    return NextResponse.next();
+  }
+
+  // Prevent infinite redirect loops when backend returned 401 on a stale/rotated JWT_SECRET cookie
+  if (pathname.startsWith("/login") && searchParams.get("expired") === "1") {
+    const res = NextResponse.next();
+    res.cookies.delete("token");
+    res.cookies.delete("refreshToken");
+    return res;
+  }
 
   let decoded = token ? decodeToken(token) : null;
   let refreshedPair: { token: string; refreshToken: string } | null = null;
@@ -58,14 +71,19 @@ export async function proxy(req: NextRequest) {
         }
       }
     } catch {
-      // Backend unreachable -> fall through to normal redirect
+      // Backend unreachable -> fall through
     }
   }
 
   const hasValidAccess = Boolean(token && decoded && !isTokenExpired(decoded));
+  const isServerAction = req.headers.has("next-action");
 
   // 1. Bina valid auth ke protected route access ho -> /login
+  // IMPORTANT: Server Action POST requests ko HTML redirect mat do ("unexpected response" error aata hai!)
   if (!isPublicPath && !hasValidAccess) {
+    if (isServerAction) {
+      return NextResponse.next();
+    }
     const res = NextResponse.redirect(new URL("/login", req.url));
     res.cookies.delete("token");
     res.cookies.delete("refreshToken");
@@ -73,7 +91,7 @@ export async function proxy(req: NextRequest) {
   }
 
   // 2. Logged-in user ke liye role-aware routing aur guards
-  if (hasValidAccess && decoded?.role) {
+  if (hasValidAccess && decoded?.role && !isServerAction) {
     if (isPublicPath) {
       return NextResponse.redirect(new URL(getHomeRoute(decoded.role), req.url));
     }

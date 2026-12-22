@@ -103,15 +103,25 @@ export async function googleCallback(req: Request, res: Response) {
   }
 
   try {
-    const { user, token, refreshToken } = await authService.googleLoginOrRegister(code);
-    setAuthCookies(res, token, refreshToken);
-
-    const targetPath =
-      user.role === "ADMIN" || user.role === "SUPERVISOR" ? "/analytics" : "/tickets";
-    return res.redirect(`${frontendUrl}${targetPath}`);
+    const { user } = await authService.googleLoginOrRegister(code);
+    // Cross-domain safe: pass a 60s signed exchange code to frontend /auth/callback
+    // so HttpOnly cookies are set directly on the frontend domain (works on Render <-> Vercel AND localhost!)
+    const exchangeCode = authService.createOAuthExchangeCode(user.id, user.role);
+    return res.redirect(`${frontendUrl}/auth/callback?code=${encodeURIComponent(exchangeCode)}`);
   } catch (err) {
     const message = err instanceof Error ? err.message : "Google sign-in failed";
     return res.redirect(`${frontendUrl}/login?error=${encodeURIComponent(message)}`);
+  }
+}
+
+export async function oauthExchange(req: Request, res: Response, next: NextFunction) {
+  try {
+    const code = req.body?.code as string | undefined;
+    const { user, token, refreshToken } = await authService.exchangeOAuthCode(code);
+    setAuthCookies(res, token, refreshToken);
+    res.json({ success: true, user, token, refreshToken });
+  } catch (err) {
+    next(err);
   }
 }
 

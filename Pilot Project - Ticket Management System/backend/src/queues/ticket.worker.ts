@@ -158,10 +158,26 @@ export function startTicketWorker() {
   logger.info("👷 BullMQ ticket-triage worker started");
   void enqueuePendingTickets();
   void autoCloseStaleResolvedTickets();
+  void cleanupExpiredRefreshTokens();
   setInterval(() => {
     void autoCloseStaleResolvedTickets();
+    void cleanupExpiredRefreshTokens();
   }, 60 * 60 * 1000);
   return worker;
+}
+
+// Expired refresh tokens ko periodically purge karo taaki DB table bloat na ho
+async function cleanupExpiredRefreshTokens() {
+  try {
+    const res = await prisma.refreshToken.deleteMany({
+      where: { expiresAt: { lt: new Date() } },
+    });
+    if (res.count > 0) {
+      logger.info({ count: res.count }, "🧹 Cleaned up expired refresh tokens");
+    }
+  } catch (err) {
+    logger.error({ err }, "Failed to clean up expired refresh tokens");
+  }
 }
 
 // Step 5: 48 hours se zyada RESOLVED tickets par koi comment na aaye toh auto-close karo

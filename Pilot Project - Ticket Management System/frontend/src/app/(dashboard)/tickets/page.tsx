@@ -78,7 +78,7 @@ async function TicketsDataSection({ searchParams }: TicketsPageProps) {
   ]);
 
   if (!meRes.ok || !meRes.data.user) {
-    redirect("/login");
+    redirect("/login?expired=1");
   }
 
   const tickets =

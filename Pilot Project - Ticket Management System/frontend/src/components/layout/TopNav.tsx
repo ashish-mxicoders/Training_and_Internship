@@ -1,6 +1,6 @@
 "use client";
 import type { User } from "@/types";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTheme } from "next-themes";
@@ -42,18 +42,20 @@ export function TopNav({ user, onMobileMenuOpen, onCreateClick }: TopNavProps) {
   const searchParams = useSearchParams();
   const clearUser = useAuthStore((state) => state.clearUser);
   const { resolvedTheme, setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-  const [topSearch, setTopSearch] = useState(searchParams.get("search") ?? "");
+  const mounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  );
+  const urlSearch = searchParams.get("search") ?? "";
+  const [prevUrlSearch, setPrevUrlSearch] = useState(urlSearch);
+  const [topSearch, setTopSearch] = useState(urlSearch);
 
-  // Hydration mismatch se bachne ke liye client mount ke baad hi theme icon render karein
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  // URL me search param badle (e.g. Clear button se) toh TopNav input sync rakho
-  useEffect(() => {
-    setTopSearch(searchParams.get("search") ?? "");
-  }, [searchParams]);
+  // URL me search param badle (e.g. Clear button se) toh TopNav input sync rakho (React 19 safe)
+  if (urlSearch !== prevUrlSearch) {
+    setPrevUrlSearch(urlSearch);
+    setTopSearch(urlSearch);
+  }
 
   // Live debounced search from TopNav -> /tickets?search=...
   useEffect(() => {
