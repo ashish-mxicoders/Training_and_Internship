@@ -20,7 +20,7 @@ export default async function DashboardLayout({
   const departments = await getDepartments();
 
   if (!ok || !data.user) {
-    redirect("/login");
+    redirect("/login?expired=1");
   }
 
   return (

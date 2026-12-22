@@ -445,3 +445,13 @@
   - `Pilot Project - Ticket Management System/backend/src/modules/comments/comment.service.ts` — Blocked replies/comments from roles locked by escalation.
   - `Pilot Project - Ticket Management System/frontend/src/components/tickets/TicketComments.tsx`, `TicketDetailView.tsx`, `TicketBoard.tsx` — Hid escalation badge from `USER`, disabled selects/drag/buttons and showed lock notice for roles locked below `escalatedToRole`.
   - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #50.
+
+### 51. Slice 6 Complete Readiness: Hardening, Cross-Domain OAuth, OpenAPI, Tests, Docker, CI/CD & Docs
+- **User Request:** Requested completing all testing, hardening, Dockerfiles, CI/CD, Cypress/k6 configs, OpenAPI docs, and README/ERD so PilotDesk is ready to deploy to NeonDB + Render + Vercel.
+- **Files Created/Updated:**
+  - `backend/.env.example`, `backend/src/middlewares/error.middleware.ts`, `backend/src/config/redis.ts`, `backend/src/config/swagger.ts`, `backend/src/app.ts` — Updated env template, added Prisma error mapping, Redis TLS (`rediss://`) support, Redis ping inside `/api/health`, and OpenAPI/Swagger UI at `/api/docs`.
+  - `backend/src/modules/auth/auth.service.ts`, `auth.controller.ts`, `auth.routes.ts`, `frontend/src/app/auth/callback/route.ts` — Added 60s cross-domain OAuth exchange (`POST /api/auth/oauth/exchange`) so Google Sign-In sets HttpOnly cookies directly on the frontend domain (Vercel ↔ Render safe).
+  - `frontend/src/proxy.ts`, `dashboard/layout.tsx`, `tickets/page.tsx`, `analytics/page.tsx`, `admin/page.tsx`, `settings/page.tsx` — Fixed stale-cookie redirect loop (`?expired=1`), guarded `next-action` Server Action POSTs from HTML login redirects, and allowed `/auth/callback`.
+  - `backend/vitest.config.ts`, `backend/package.json`, `backend/src/__tests__/schemas-and-errors.test.ts`, `backend/src/__tests__/api.integration.test.ts` — Added Vitest + Supertest + v8 coverage test suite.
+  - `backend/Dockerfile`, `backend/.dockerignore`, `frontend/Dockerfile`, `frontend/.dockerignore`, `.github/workflows/pilotdesk-ci.yml`, `load-tests/pilotdesk-k6.js`, `frontend/cypress.config.ts`, `frontend/cypress/e2e/pilotdesk.cy.ts`, `frontend/tsconfig.json`, `README.md` — Added container builds, CI pipeline, load test script, Cypress smoke specs, and architecture/ERD README with Render + NeonDB + Vercel guide.
+  - `Pilot Project - Ticket Management System/docs/Agent_Conversation.md` — Appended Session Log #51.

@@ -51,11 +51,13 @@ export function TicketComments({
 
   // Jab AIPanel se "Generate Draft Reply" aaye toh Public Reply box me fill kar do
   useEffect(() => {
-    if (draftText) {
+    if (!draftText) return;
+    const frameId = requestAnimationFrame(() => {
       setIsInternal(false);
       setBody(draftText);
       onDraftConsumed?.();
-    }
+    });
+    return () => cancelAnimationFrame(frameId);
   }, [draftText, onDraftConsumed]);
 
   async function handleSubmit(e: React.SyntheticEvent<HTMLFormElement>) {

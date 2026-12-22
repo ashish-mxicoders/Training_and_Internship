@@ -52,9 +52,12 @@ export function TicketFilters({
     ? format(new Date(earliestDate), "yyyy-MM-dd")
     : undefined;
 
-  useEffect(() => {
-    setSearchText(searchParams.get("search") ?? "");
-  }, [searchParams]);
+  const urlSearch = searchParams.get("search") ?? "";
+  const [prevUrlSearch, setPrevUrlSearch] = useState(urlSearch);
+  if (urlSearch !== prevUrlSearch) {
+    setPrevUrlSearch(urlSearch);
+    setSearchText(urlSearch);
+  }
 
   // Single param update helper
   function updateParam(key: string, value: string) {

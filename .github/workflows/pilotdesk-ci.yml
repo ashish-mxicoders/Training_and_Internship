@@ -1,0 +1,61 @@
+name: PilotDesk CI
+
+on:
+  push:
+    branches: [main, "feat/**"]
+    paths:
+      - "Pilot Project - Ticket Management System/**"
+      - ".github/workflows/pilotdesk-ci.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "Pilot Project - Ticket Management System/**"
+      - ".github/workflows/pilotdesk-ci.yml"
+
+jobs:
+  backend:
+    name: Backend (TypeCheck, Tests & Build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: "Pilot Project - Ticket Management System/backend"
+    env:
+      DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/pilotproject_db"
+      REDIS_URL: "redis://localhost:6379"
+      JWT_SECRET: "ci-access-secret-minimum-32-characters-long"
+      JWT_REFRESH_SECRET: "ci-refresh-secret-minimum-32-characters-long"
+      FRONTEND_URL: "http://localhost:3000"
+      NODE_ENV: "test"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: "Pilot Project - Ticket Management System/backend/package-lock.json"
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npx tsc --noEmit
+      - run: npm run test:coverage
+      - run: npm run build
+
+  frontend:
+    name: Frontend (TypeCheck, Lint & Build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: "Pilot Project - Ticket Management System/frontend"
+    env:
+      API_INTERNAL_URL: "http://localhost:5000/api"
+      NEXT_PUBLIC_API_URL: "http://localhost:5000/api"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: "Pilot Project - Ticket Management System/frontend/package-lock.json"
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm run lint
+      - run: npm run build

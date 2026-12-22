@@ -121,7 +121,23 @@ export async function refreshSession(rawRefreshToken: string | undefined) {
     include: { user: { select: { id: true, role: true, isActive: true } } },
   });
 
-  if (!stored || stored.revokedAt || stored.expiresAt < new Date() || !stored.user.isActive) {
+  if (!stored) {
+    throw new AppError(401, "Refresh token revoked or expired.");
+  }
+
+  // Reuse detection: agar pehle se revoked refresh token dubara replay ho -> potential theft,
+  // is user ke saare active refresh sessions revoke kar do!
+  if (stored.revokedAt) {
+    await prisma.refreshToken
+      .updateMany({
+        where: { userId: stored.user.id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      })
+      .catch(() => {});
+    throw new AppError(401, "Refresh token reuse detected. Please log in again.");
+  }
+
+  if (stored.expiresAt < new Date() || !stored.user.isActive) {
     throw new AppError(401, "Refresh token revoked or expired.");
   }
 
@@ -248,6 +264,49 @@ export async function googleLoginOrRegister(code: string) {
   };
 }
 
+// Short-lived (60s) signed exchange token for cross-domain OAuth redirects (Render <-> Vercel)
+export function createOAuthExchangeCode(userId: string, role: Role): string {
+  return jwt.sign({ userId, role, type: "oauth_exchange" }, env.JWT_SECRET, {
+    expiresIn: "60s",
+  });
+}
+
+export async function exchangeOAuthCode(code: string | undefined) {
+  if (!code) {
+    throw new AppError(400, "Missing OAuth exchange code.");
+  }
+
+  let decoded: { userId: string; role: Role; type?: string };
+  try {
+    decoded = jwt.verify(code, env.JWT_SECRET) as {
+      userId: string;
+      role: Role;
+      type?: string;
+    };
+  } catch {
+    throw new AppError(401, "OAuth session expired. Please sign in again.");
+  }
+
+  if (decoded.type !== "oauth_exchange") {
+    throw new AppError(401, "Invalid OAuth exchange token.");
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: decoded.userId },
+    select: { id: true, name: true, email: true, role: true, isActive: true },
+  });
+
+  if (!user || !user.isActive) {
+    throw new AppError(403, "Your account is unavailable or deactivated.");
+  }
+
+  const tokens = await issueTokenPair(user.id, user.role);
+  return {
+    user: { id: user.id, name: user.name, email: user.email, role: user.role },
+    ...tokens,
+  };
+}
+
 export async function updateProfile(userId: string, name: string) {
   const user = await prisma.user.update({
     where: { id: userId },
@@ -305,6 +364,14 @@ export async function setAccountPassword(
       createdAt: true,
     },
   });
+
+  // Password change par baaki saare existing refresh sessions revoke kar do
+  await prisma.refreshToken
+    .updateMany({
+      where: { userId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    })
+    .catch(() => {});
 
   return { ...updated, hasPassword: true };
 }

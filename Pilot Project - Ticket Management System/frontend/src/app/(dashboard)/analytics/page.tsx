@@ -22,7 +22,7 @@ export default async function AnalyticsPage({
 
   const user = meData.user;
   if (!user || (user.role !== "ADMIN" && user.role !== "SUPERVISOR")) {
-    redirect(user ? getHomeRoute(user.role) : "/login");
+    redirect(user ? getHomeRoute(user.role) : "/login?expired=1");
   }
 
   if (!ok || !overviewData.kpis) {

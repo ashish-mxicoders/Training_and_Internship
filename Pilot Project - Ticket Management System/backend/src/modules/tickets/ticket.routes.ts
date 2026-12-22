@@ -1,4 +1,5 @@
 import { Router } from "express";
+import rateLimit from "express-rate-limit";
 import { authenticate } from "../../middlewares/auth.middleware.js";
 import { requireRole } from "../../middlewares/rbac.middleware.js";
 import { validateBody, validateParams } from "../../middlewares/validate.middleware.js";
@@ -44,9 +45,16 @@ router.post(
   commentController.create
 );
 
-// On-demand AI endpoints (Sirf Support Staff ke liye)
+// On-demand AI endpoints (Sirf Support Staff ke liye, rate-limited to protect Gemini quota)
+const aiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 25,
+  message: { success: false, message: "Too many AI requests. Please wait a few minutes." },
+});
+
 router.post(
   "/:id/ai/summarize",
+  aiLimiter,
   validateParams(ticketIdParamSchema),
   requireRole("AGENT", "SUPERVISOR", "ADMIN"),
   aiController.summarize
@@ -54,6 +62,7 @@ router.post(
 
 router.post(
   "/:id/ai/draft-reply",
+  aiLimiter,
   validateParams(ticketIdParamSchema),
   requireRole("AGENT", "SUPERVISOR", "ADMIN"),
   aiController.draftReply
@@ -61,6 +70,7 @@ router.post(
 
 router.post(
   "/:id/ai/retry",
+  aiLimiter,
   validateParams(ticketIdParamSchema),
   requireRole("AGENT", "SUPERVISOR", "ADMIN"),
   aiController.retryTriage
