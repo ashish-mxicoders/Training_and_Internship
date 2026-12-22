@@ -109,13 +109,13 @@ k6 run load-tests/pilotdesk-k6.js
 1. **NeonDB (PostgreSQL):** Create project → copy pooled/direct SSL `DATABASE_URL` (`?sslmode=require`).
 2. **Redis (Render Key Value / Upstash):** Provision Redis → copy `REDIS_URL` (`rediss://...` TLS supported automatically).
 3. **Render (Express Backend + BullMQ Worker):**
-   - Create **Web Service** pointing to repo, **Root Directory:** `Pilot Project - Ticket Management System/backend`
+   - Create **Web Service** pointing to repo, **Root Directory:** `pilot-project-ticket-management-system/backend`
    - **Build Command:** `npm ci && npx prisma generate && npm run build`
    - **Start Command:** `npx prisma migrate deploy && node dist/server.js`
    - **Health Check Path:** `/api/health`
    - Set all env vars from `backend/.env.example` (use strong 32+ char `JWT_SECRET` & `JWT_REFRESH_SECRET`, live `FRONTEND_URL`, and live `GOOGLE_CALLBACK_URL=https://<your-render-app>.onrender.com/api/auth/google/callback`).
 4. **Vercel (Next.js Frontend):**
-   - Import repo, **Root Directory:** `Pilot Project - Ticket Management System/frontend`
+   - Import repo, **Root Directory:** `pilot-project-ticket-management-system/frontend`
    - Set `API_INTERNAL_URL=https://<your-render-app>.onrender.com/api` and `NEXT_PUBLIC_API_URL=https://<your-render-app>.onrender.com/api`
    - Deploy and copy the live Vercel URL into Render's `FRONTEND_URL`.
 5. **Google Cloud Console:**
